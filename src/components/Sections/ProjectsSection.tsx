@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PORTFOLIO_DATA, Project } from '../../data/portfolioData';
-import { FolderGit2, ExternalLink, CheckCircle2, Cpu, Globe, Server, Layers } from 'lucide-react';
+import { FolderGit2, ExternalLink, CheckCircle2, Cpu, Globe, Server, Layers, Github } from 'lucide-react';
 
 export const ProjectsSection: React.FC = () => {
   const { projects } = PORTFOLIO_DATA;
@@ -115,19 +115,34 @@ export const ProjectsSection: React.FC = () => {
             </p>
           </div>
 
-          {activeProject.liveUrl && (
-            <a
-              href={activeProject.liveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="steel-button"
-              style={{ padding: '0.45rem 0.9rem', fontSize: '0.78rem', background: 'rgba(14, 165, 233, 0.25)', borderColor: '#38bdf8' }}
-            >
-              <Globe size={14} />
-              Open Live Site
-              <ExternalLink size={12} />
-            </a>
-          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {activeProject.liveUrl && (
+              <a
+                href={activeProject.liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="steel-button"
+                style={{ padding: '0.45rem 0.9rem', fontSize: '0.78rem', background: 'rgba(14, 165, 233, 0.25)', borderColor: '#38bdf8' }}
+              >
+                <Globe size={14} />
+                Open Live Site
+                <ExternalLink size={12} />
+              </a>
+            )}
+            {activeProject.githubUrl && (
+              <a
+                href={activeProject.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="steel-button"
+                style={{ padding: '0.45rem 0.9rem', fontSize: '0.78rem' }}
+              >
+                <Github size={14} />
+                View on GitHub
+                <ExternalLink size={12} />
+              </a>
+            )}
+          </div>
         </div>
 
         {/* Project Description */}

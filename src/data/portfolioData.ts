@@ -319,17 +319,20 @@ export const PORTFOLIO_DATA = {
         'Developed secure backend systems using JWT authentication and AES-256-GCM encryption, ensuring reliable API security and scalable architecture.',
         'Engineered large-scale data synchronization, batch processing, pagination, multimedia processing, and WebSocket-based real-time communication, improving reliability, performance, and scalability.',
         'Designed, deployed, and maintained AWS cloud infrastructure using EC2, VPC, IAM, S3, RDS, Application Load Balancer (ALB), Auto Scaling, ECR, and CloudWatch for secure and reliable staging and production environments.',
-        'Managed Docker-based production deployments and containerized backend services, configuring application, database, networking, and service dependencies using Docker Compose in Linux environments.',
+        'Managed Docker-based production deployments and deployed containerized backend services on Kubernetes across staging and production environments.',
         'Configured Nginx reverse proxy and SSL/TLS infrastructure with Certbot for secure application access, routing, and production traffic management.',
         'Implemented production monitoring and observability using Prometheus, Grafana, Loki, Promtail, and Alertmanager, including health checks, centralized logging, metrics collection, dashboards, and automated alerting.',
         'Optimized backend infrastructure and services for data synchronization, batch processing, pagination, multimedia processing, and WebSocket communication, improving reliability, scalability, and operational performance.',
+        'Created an authenticated MCP server exposing application functionality to AI agents for notebook retrieval, meeting notes, and transcript access.',
+        'Optimized PostgreSQL vector search with pgvector and HNSW indexing, benchmarking retrieval across 20,800+ paragraph vectors at approximately 11 ms.',
+        'Provided on-call support for production by investigating and resolving issues using alerts, metrics, and centralized logs.',
         'Developed Android features using MVVM/MVI, integrating Google Ink API (Ink Compose) and ProtoBuf for digital ink capture, storage, serialization, and cross-device synchronization.',
         'Collaborated using Git, Bitbucket, and Jira in an Agile environment and resolved production issues.'
       ],
       technologies: [
         'Java', 'Spring Boot', 'REST APIs', 'AWS (EC2, VPC, IAM, S3, RDS, ALB, Auto Scaling, ECR, CloudWatch)',
-        'Docker', 'Docker Compose', 'Linux', 'Nginx', 'Certbot', 'Prometheus', 'Grafana', 'Loki', 'Promtail', 'Alertmanager',
-        'PostgreSQL', 'WebSockets', 'JWT', 'AES-256-GCM', 'Android SDK', 'Google Ink API', 'ProtoBuf', 'MVVM/MVI', 'Git', 'Bitbucket', 'Jira'
+        'Docker', 'Docker Compose', 'Kubernetes', 'Linux', 'Nginx', 'Certbot', 'Prometheus', 'Grafana', 'Loki', 'Promtail', 'Alertmanager',
+        'PostgreSQL', 'pgvector', 'WebSockets', 'MCP', 'JWT', 'AES-256-GCM', 'Android SDK', 'Google Ink API', 'ProtoBuf', 'MVVM/MVI', 'Git', 'Bitbucket', 'Jira'
       ]
     },
     {
@@ -416,110 +419,111 @@ export const PORTFOLIO_DATA = {
         'NextAuth.js Secure Authentication & Session Strategy',
         'Tailwind CSS Theming Engine with Dark/Light Typography Stacks'
       ]
+    },
+    {
+      id: 'netboost',
+      title: 'NetBoost',
+      subtitle: 'Network & Download Manager for Windows',
+      category: 'Cloud & Backend',
+      githubUrl: 'https://github.com/Vivektheprogrammer/NetBoost',
+      description: 'A Windows desktop network and download utility that monitors connections in real time and accelerates downloads through segmentation, pairing a Rust core with a Tauri + React front end.',
+      tags: ['Rust', 'Tauri', 'React', 'TypeScript', 'Windows', 'Networking'],
+      keyHighlights: [
+        'Designed a network and download utility with live connection monitoring, segmented multi-part downloads, download pacing, and DNS benchmarking.',
+        'Built the core in Rust for low-level network control and performance, exposed through a Tauri desktop shell.',
+        'Shipped a responsive React and TypeScript interface for monitoring, queue management, and benchmark results.',
+        'Distributed as a Windows app with a companion Chromium extension for capturing downloads from the browser.'
+      ],
+      architecture: [
+        'Rust Network and Download Core',
+        'Tauri Desktop Application Shell',
+        'React and TypeScript Monitoring Interface',
+        'Chromium Extension Download Capture Workflow'
+      ]
+    },
+    {
+      id: 'morph',
+      title: 'Morph',
+      subtitle: 'Offline File Conversion & PDF Editing Utility',
+      category: 'Cloud & Backend',
+      githubUrl: 'https://github.com/Vivektheprogrammer/Morph',
+      description: 'A local-first Rust utility for Windows that converts and edits files fully offline, with File Explorer right-click actions, a command-line interface, and a desktop editor.',
+      tags: ['Rust', 'Windows', 'CLI', 'Desktop', 'PDF'],
+      keyHighlights: [
+        'Wrote a Rust utility for offline file conversion and PDF editing; all processing runs locally with no uploads.',
+        'Integrated with Windows File Explorer as right-click context actions for instant conversions.',
+        'Provided both a CLI for scripting and a desktop editor for interactive PDF work.',
+        'Released publicly on GitHub as v0.1.0 and used by a small group of early users.'
+      ],
+      architecture: [
+        'Rust Local-First Processing Engine',
+        'Windows File Explorer Context Actions',
+        'Command-Line Interface for Automation',
+        'Desktop PDF Editing Experience'
+      ]
     }
   ] as Project[],
 
   skillGroups: [
     {
-      title: 'Programming & Web',
-      iconName: 'Code2',
-      description: 'Core languages and frontend frameworks used to build robust applications.',
-      skills: [
-        { name: 'Java', level: 'Advanced', highlight: true, description: 'Enterprise backend, multithreading, OOP, Spring ecosystem' },
-        { name: 'Python', level: 'Advanced', highlight: true, description: 'FastAPI, Flask, SQLAlchemy, automated data pipelines' },
-        { name: 'Kotlin', level: 'Proficient', highlight: true, description: 'Android development, coroutines, modern Android architecture' },
-        { name: 'JavaScript', level: 'Proficient', description: 'ES6+, DOM, dynamic web applications, asynchronous patterns' },
-        { name: 'React', level: 'Proficient', highlight: true, description: 'Component architecture, hooks, state management, SPA design' },
-        { name: 'Next.js', level: 'Proficient', highlight: true, description: 'Full-stack React framework, SSR/SSG, NextAuth, production deploys' },
-        { name: 'HTML5 & CSS3', level: 'Proficient', description: 'Semantic markup, modern CSS layouts, responsive design' }
-      ]
-    },
-    {
-      title: 'Backend Engineering',
+      title: 'Backend Development',
       iconName: 'Server',
-      description: 'Microservices, APIs, real-time messaging, and architectural patterns.',
-      skills: [
-        { name: 'Spring Boot', level: 'Advanced', highlight: true, description: 'Production REST APIs, microservices, security, dependency injection' },
-        { name: 'REST APIs', level: 'Advanced', highlight: true, description: 'RESTful design, pagination, batch processing, status codes, OpenAPI' },
-        { name: 'Microservices', level: 'Advanced', highlight: true, description: 'Decoupled service architecture, inter-service communication' },
-        { name: 'WebSockets', level: 'Proficient', highlight: true, description: 'Real-time two-way communication channels, live collaboration' },
-        { name: 'Hibernate & JPA', level: 'Proficient', description: 'ORM, entity mappings, query optimization, caching' },
-        { name: 'JWT Authentication', level: 'Advanced', highlight: true, description: 'Stateless session tokens, refresh flows, claim validation' },
-        { name: 'Maven & Gradle', level: 'Proficient', description: 'Build management, dependency resolution, CI packaging' }
-      ]
+      description: 'Languages, frameworks, APIs, and distributed backend systems.',
+      skills: ['Java', 'Kotlin', 'Rust', 'Python', 'Spring Boot', 'FastAPI', 'REST APIs', 'Microservices', 'WebSockets', 'Kafka'].map((name) => ({ name }))
     },
     {
-      title: 'Databases & Storage',
+      title: 'Databases',
       iconName: 'Database',
-      description: 'Relational, document, spatial, and embedded storage engines.',
-      skills: [
-        { name: 'PostgreSQL', level: 'Advanced', highlight: true, description: 'Relational data modeling, indexing, query planning, ACID compliance' },
-        { name: 'PostGIS', level: 'Proficient', highlight: true, description: 'Spatial database extender for GIS objects and queries' },
-        { name: 'MySQL', level: 'Proficient', description: 'Schema design, indexing, relational transactions' },
-        { name: 'MongoDB', level: 'Proficient', description: 'NoSQL document storage, aggregation pipelines, schema flexibility' },
-        { name: 'ObjectBox', level: 'Proficient', description: 'High-speed embedded mobile NoSQL database for Android' }
-      ]
+      description: 'Relational, document, cache, and vector-search technologies.',
+      skills: ['PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'SQL', 'pgvector', 'HNSW Indexing'].map((name) => ({ name }))
     },
     {
-      title: 'Cloud & Infrastructure',
+      title: 'Cloud Platforms',
       iconName: 'Cloud',
-      description: 'Production cloud services, networking, orchestration, and gateways.',
-      skills: [
-        { name: 'AWS (EC2, VPC, IAM, S3)', level: 'Advanced', highlight: true, description: 'Cloud architecture, security groups, IAM policies, object storage' },
-        { name: 'AWS RDS & ALB', level: 'Advanced', highlight: true, description: 'Managed relational databases and Application Load Balancer routing' },
-        { name: 'AWS Auto Scaling & ECR', level: 'Proficient', description: 'Dynamic capacity scaling and elastic container registry management' },
-        { name: 'Docker & Docker Compose', level: 'Advanced', highlight: true, description: 'Multi-container staging & production stacks, container images' },
-        { name: 'Kubernetes', level: 'Proficient', description: 'Cluster concepts, pods, deployments, service discovery' },
-        { name: 'Linux', level: 'Advanced', highlight: true, description: 'Server administration, shell scripting, process management, permissions' },
-        { name: 'Nginx & Certbot', level: 'Proficient', highlight: true, description: 'Reverse proxy, SSL/TLS termination, SSL auto-renewal, virtual hosts' }
-      ]
+      description: 'AWS services used for secure and scalable application infrastructure.',
+      skills: ['AWS EC2', 'S3', 'RDS', 'VPC', 'IAM', 'ALB', 'Auto Scaling', 'ECR', 'CloudWatch'].map((name) => ({ name }))
     },
     {
-      title: 'Monitoring & Observability',
+      title: 'DevOps & Containers',
+      iconName: 'Cloud',
+      description: 'Containerization, orchestration, automation, and deployment operations.',
+      skills: ['Docker', 'Kubernetes', 'Bitbucket Pipelines', 'CI/CD', 'Linux', 'Bash', 'Containerization', 'Deployment Management'].map((name) => ({ name }))
+    },
+    {
+      title: 'Monitoring & Reliability',
       iconName: 'Activity',
-      description: 'Telemetry, centralized logging, dashboards, and alerting.',
-      skills: [
-        { name: 'Prometheus', level: 'Proficient', highlight: true, description: 'Time-series metrics collection, scrape configs, PromQL' },
-        { name: 'Grafana', level: 'Proficient', highlight: true, description: 'Custom monitoring dashboards, operational visibility, metric panels' },
-        { name: 'Loki & Promtail', level: 'Proficient', highlight: true, description: 'Log aggregation, centralized log streams, querying' },
-        { name: 'Alertmanager', level: 'Proficient', description: 'Alert routing, notification pipelines, operational escalation' },
-        { name: 'CloudWatch', level: 'Proficient', description: 'AWS native metrics, log groups, alarms, and dashboards' }
-      ]
+      description: 'Production observability, alerting, incident response, and support.',
+      skills: ['Prometheus', 'Grafana', 'Loki', 'Promtail', 'Alertmanager', 'CloudWatch', 'On-call Support', 'Incident Investigation'].map((name) => ({ name }))
     },
     {
-      title: 'Security & Primitives',
+      title: 'Security & Integration',
       iconName: 'ShieldCheck',
-      description: 'Cryptographic algorithms, secrets management, and access controls.',
-      skills: [
-        { name: 'AES-256-GCM', level: 'Advanced', highlight: true, description: 'Authenticated encryption for sensitive payload protection' },
-        { name: 'IAM & RBAC', level: 'Advanced', description: 'Least privilege access, role-based authorization rules' },
-        { name: 'TLS/SSL Infrastructure', level: 'Proficient', description: 'Encrypted communication, certificate issuance and lifecycle' },
-        { name: 'Secrets Management', level: 'Proficient', description: 'Environment variables, secure config injection, key rotation' }
-      ]
+      description: 'Application security and authenticated AI-agent integrations.',
+      skills: ['JWT', 'OAuth 2.0', 'SSL/TLS', 'AES-256-GCM', 'Model Context Protocol (MCP)', 'AI Agent Integration', 'Vector Search'].map((name) => ({ name }))
     },
     {
-      title: 'Android Engineering',
+      title: 'Frontend Development',
+      iconName: 'Code2',
+      description: 'Modern web languages, frameworks, and styling systems.',
+      skills: ['JavaScript', 'TypeScript', 'React', 'Next.js', 'Tailwind CSS'].map((name) => ({ name }))
+    },
+    {
+      title: 'Android',
       iconName: 'Smartphone',
-      description: 'Native mobile development, UI frameworks, and data serialization.',
-      skills: [
-        { name: 'Android SDK', level: 'Advanced', highlight: true, description: 'Lifecycle, background tasks, native Android architecture' },
-        { name: 'MVVM & MVI Architecture', level: 'Advanced', highlight: true, description: 'Unidirectional data flow, clean architecture, ViewModel & StateFlow' },
-        { name: 'Google Ink API (Ink Compose)', level: 'Advanced', highlight: true, description: 'Digital ink stroke capture, smoothing, rendering' },
-        { name: 'ProtoBuf (Protocol Buffers)', level: 'Advanced', highlight: true, description: 'Compact binary serialization for cross-device sync' },
-        { name: 'Jetpack Libraries', level: 'Proficient', description: 'Room, Navigation, LiveData, StateFlow, Compose' }
-      ]
+      description: 'Native Android architecture, UI, and digital-ink capabilities.',
+      skills: ['Android SDK', 'MVVM', 'MVI', 'Jetpack', 'Google Ink API', 'ProtoBuf'].map((name) => ({ name }))
     },
     {
-      title: 'Software Development & Concepts',
-      iconName: 'Cpu',
-      description: 'Foundational computer science principles and software craftsmanship.',
-      skills: [
-        { name: 'Object-Oriented Programming (OOP)', level: 'Advanced', highlight: true, description: 'Solid principles, design patterns, encapsulation, polymorphism' },
-        { name: 'Data Structures & Algorithms (DSA)', level: 'Advanced', highlight: true, description: 'Optimized space-time complexity, algorithms, graph/tree traversals' },
-        { name: 'System Design & API Design', level: 'Advanced', highlight: true, description: 'Scalability, microservices, caching, rate limiting, idempotency' },
-        { name: 'Performance Optimization & Debugging', level: 'Advanced', highlight: true, description: 'Profiling, query optimization, batch sync, memory diagnostics' },
-        { name: 'Agile & DevOps Workflows', level: 'Proficient', description: 'Sprint cycles, CI/CD, Git, GitHub, Bitbucket, Jira' }
-      ]
+      title: 'Tools',
+      iconName: 'Wrench',
+      description: 'Source control, collaboration, and project-management tools.',
+      skills: ['Git', 'GitHub', 'Bitbucket', 'Jira'].map((name) => ({ name }))
+    },
+    {
+      title: 'AI Tooling',
+      iconName: 'Sparkles',
+      description: 'AI-assisted development tools used in engineering workflows.',
+      skills: ['GitHub Copilot', 'Claude', 'Codex', 'Google Antigravity'].map((name) => ({ name }))
     }
   ] as SkillCategory[],
 
