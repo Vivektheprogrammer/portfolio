@@ -533,7 +533,7 @@ export const PORTFOLIO_DATA = {
       title: 'Software Development Engineer',
       focus: 'Backend / Cloud / Android / Full-Stack',
       filename: 'Vivek_R_SDE_Resume.pdf',
-      path: '/resumes/VivekR.pdf',
+      path: '/resumes/VivekR.pdf?v=2026-12-05',
       description: 'A detailed overview of my experience across backend engineering, cloud infrastructure, Android development, AI/ML, and system design.',
       highlights: [
         'Java · Kotlin · Python · Spring Boot · REST APIs · Microservices',
