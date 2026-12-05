@@ -547,7 +547,9 @@ export const PORTFOLIO_DATA = {
         'SlickMachine',
         'AirVision',
         'PlateShare',
-        'PoetByte'
+        'PoetByte',
+        'NetBoost',
+        'Morph'
       ]
     }
   ] as ResumeVersion[],
