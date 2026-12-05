@@ -45,8 +45,8 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 90,
-        width: isMobile ? 'calc(100% - 1.5rem)' : 'auto',
-        maxWidth: isMobile ? '440px' : '780px',
+        width: isMobile ? 'calc(100% - 1.5rem)' : 'max-content',
+        maxWidth: isMobile ? '440px' : '94vw',
         background: 'linear-gradient(135deg, rgba(8, 16, 32, 0.94) 0%, rgba(4, 8, 18, 0.97) 100%)',
         backdropFilter: 'blur(20px)',
         WebkitBackdropFilter: 'blur(20px)',
@@ -63,7 +63,7 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
       }}
     >
       {/* Top / Left: Stepper + Hour Display */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', width: isMobile ? '100%' : 'auto', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', width: isMobile ? '100%' : 'auto', justifyContent: 'space-between', flexShrink: 0 }}>
         {/* Crown Active Pill Tag */}
         <div
           style={{
@@ -93,7 +93,7 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
         </div>
 
         {/* Stepper Buttons & Time Display */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flex: isMobile ? 1 : 'none', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flex: isMobile ? 1 : 'none', justifyContent: 'center', flexShrink: 0 }}>
           <button
             onClick={() => handleStep(-1)}
             style={{
@@ -101,25 +101,29 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
               border: '1px solid rgba(255, 255, 255, 0.15)',
               borderRadius: '50%',
               color: '#38bdf8',
-              width: '26px',
-              height: '26px',
+              width: '28px',
+              height: '28px',
+              minWidth: '28px',
+              minHeight: '28px',
+              padding: 0,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               touchAction: 'manipulation',
+              flexShrink: 0,
             }}
             title="Previous Hour"
           >
             <ChevronLeft size={15} />
           </button>
 
-          <div style={{ textAlign: 'center', padding: '0 0.4rem', minWidth: isMobile ? '120px' : '145px' }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#ffffff', fontFamily: 'monospace' }}>
+          <div style={{ textAlign: 'center', padding: '0 0.35rem', minWidth: isMobile ? '115px' : '135px', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#ffffff', fontFamily: 'monospace' }}>
               {selectedHour.toString().padStart(2, '0')}:00
             </span>
             <span style={{ fontSize: '0.74rem', color: '#93c5fd', fontWeight: 700, marginLeft: '0.35rem' }}>
-              {currentSection.title}
+              {currentSection.label}
             </span>
           </div>
 
@@ -130,13 +134,17 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
               border: '1px solid rgba(255, 255, 255, 0.15)',
               borderRadius: '50%',
               color: '#38bdf8',
-              width: '26px',
-              height: '26px',
+              width: '28px',
+              height: '28px',
+              minWidth: '28px',
+              minHeight: '28px',
+              padding: 0,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               touchAction: 'manipulation',
+              flexShrink: 0,
             }}
             title="Next Hour"
           >
@@ -155,8 +163,11 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
               border: '1px solid rgba(255, 255, 255, 0.15)',
               borderRadius: '50%',
               color: '#94a3b8',
-              width: '24px',
-              height: '24px',
+              width: '26px',
+              height: '26px',
+              minWidth: '26px',
+              minHeight: '26px',
+              padding: 0,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -176,9 +187,9 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
       )}
 
       {/* Bottom Row on Mobile / Right Group on Desktop */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', width: isMobile ? '100%' : 'auto', justifyContent: isMobile ? 'space-between' : 'flex-start' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', width: isMobile ? '100%' : 'auto', justifyContent: isMobile ? 'space-between' : 'flex-start', flexShrink: 0 }}>
         {/* Metal Finish Dot Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
           {(['steel', 'gold', 'black', 'titanium'] as WatchFinish[]).map((f) => {
             const isSelected = finish === f;
             const fMat = WATCH_FINISHES[f];
@@ -194,13 +205,16 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
                   background: isSelected ? 'rgba(56, 189, 248, 0.28)' : 'rgba(255, 255, 255, 0.05)',
                   border: isSelected ? '1.5px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.12)',
                   borderRadius: '999px',
-                  padding: '0.22rem 0.48rem',
+                  padding: '0.26rem 0.55rem',
+                  minWidth: 'auto',
+                  minHeight: '30px',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.28rem',
                   transition: 'all 0.15s ease',
                   touchAction: 'manipulation',
+                  whiteSpace: 'nowrap',
                 }}
                 title={fMat.name}
               >
@@ -235,7 +249,9 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
               color: '#ffffff',
               fontSize: '0.7rem',
               fontWeight: 800,
-              padding: '0.32rem 0.65rem',
+              padding: '0.32rem 0.7rem',
+              minWidth: 'auto',
+              minHeight: '32px',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -262,7 +278,9 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
               color: '#38bdf8',
               fontSize: '0.7rem',
               fontWeight: 800,
-              padding: '0.32rem 0.65rem',
+              padding: '0.32rem 0.7rem',
+              minWidth: 'auto',
+              minHeight: '32px',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -287,13 +305,17 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
                 border: '1px solid rgba(255, 255, 255, 0.15)',
                 borderRadius: '50%',
                 color: '#94a3b8',
-                width: '24px',
-                height: '24px',
+                width: '28px',
+                height: '28px',
+                minWidth: '28px',
+                minHeight: '28px',
+                padding: 0,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                marginLeft: '0.2rem',
+                marginLeft: '0.15rem',
+                flexShrink: 0,
               }}
               title="Close"
             >

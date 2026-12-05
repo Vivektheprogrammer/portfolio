@@ -6,6 +6,7 @@ import { SectionDossier } from './components/HUD/SectionDossier';
 import { TechnologyInspector } from './components/HUD/TechnologyInspector';
 import { WatchGuide } from './components/HUD/WatchGuide';
 import { CaliberTerminal } from './components/HUD/CaliberTerminal';
+import { CrownSettingBar } from './components/HUD/CrownSettingBar';
 import { WebGLFallback } from './components/Fallback/WebGLFallback';
 
 import { WatchFinish } from './components/Watch3D/materials';
@@ -62,6 +63,7 @@ export const App: React.FC = () => {
   // Handler for selecting an hour
   const handleSelectHour = useCallback((hour: number) => {
     setSelectedHour(hour);
+    setSelectedMinute(null); // Close bezel tech inspector so panels never overlap
     setIsDrawerOpen(true);
     // If selecting hour 6 (PoetByte), toggle caseback view
     if (hour === 6) {
@@ -79,10 +81,12 @@ export const App: React.FC = () => {
         // 1st pull: Material Finish / Colour mode
         setIsRealTime(false);
         setIsDrawerOpen(false);
+        setSelectedMinute(null);
         horologyAudio.playCrownPull();
       } else if (next === 2) {
         // 2nd pull: Profile Chapters / Time mode
         setIsRealTime(false);
+        setSelectedMinute(null);
         horologyAudio.playCrownPull();
       } else {
         // Pushed back in: automatically return to current live time!
@@ -107,6 +111,7 @@ export const App: React.FC = () => {
   // Handler for selecting a minute from bezel
   const handleSelectMinute = useCallback((minute: number) => {
     setSelectedMinute(minute);
+    setIsDrawerOpen(false); // Close section dossier so panels never overlap
   }, []);
 
   // Global Keyboard Shortcuts
@@ -221,6 +226,26 @@ export const App: React.FC = () => {
         onCycleFinish={handleCycleFinish}
         onCycleCrown={handleCycleCrown}
         crownPosition={crownPosition}
+        isCrownActive={crownPosition > 0}
+        isTechOpen={selectedMinute !== null}
+      />
+
+      {/* Tap-friendly Crown Controls when Crown is Pulled */}
+      <CrownSettingBar
+        isOpen={crownPosition > 0 && !isDrawerOpen}
+        selectedHour={selectedHour}
+        onSelectHour={(h) => setSelectedHour(h)}
+        onOpenSection={(h) => {
+          setCrownPosition(0);
+          handleSelectHour(h);
+        }}
+        onClose={() => {
+          setCrownPosition(0);
+          setIsRealTime(true);
+        }}
+        finish={watchFinish}
+        onChangeFinish={setWatchFinish}
+        isMobile={isMobile}
       />
 
       {/* Primary 3D Watch Experience or 2D WebGL Fallback */}
@@ -236,6 +261,7 @@ export const App: React.FC = () => {
             isCasebackView={isCasebackView}
             onDrawerOpen={isDrawerOpen}
             isDrawerOpen={isDrawerOpen}
+            isTechOpen={selectedMinute !== null}
             isMobile={isMobile}
             onOpenPoetByte={() => window.open('https://poetbyte.vercel.app/', '_blank')}
             isExploded={isExploded}

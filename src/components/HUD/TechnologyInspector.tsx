@@ -27,18 +27,20 @@ export const TechnologyInspector: React.FC<TechnologyInspectorProps> = ({
         left: '50%',
         transform: 'translateX(-50%)',
         maxWidth: '400px',
-        width: 'calc(100% - 1.5rem)',
-        zIndex: 35,
+        width: 'calc(100vw - 1.5rem)',
+        maxHeight: '72vh',
+        overflowY: 'auto',
+        zIndex: 45,
         borderRadius: '12px',
-        padding: '1.15rem',
+        padding: '1.1rem',
         border: '1px solid rgba(56, 189, 248, 0.35)',
         boxShadow: '0 16px 36px -8px rgba(0, 0, 0, 0.8), 0 0 20px rgba(56, 189, 248, 0.15)',
         boxSizing: 'border-box',
-        animation: 'fadeInUp 0.3s ease-out forwards',
+        animation: 'techFadeInUp 0.25s ease-out forwards',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.55rem' }}>
-        <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.65rem', marginBottom: '0.55rem' }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
           <span className="font-mono" style={{ fontSize: '0.64rem', color: '#38bdf8', background: 'rgba(56, 189, 248, 0.15)', padding: '0.12rem 0.4rem', borderRadius: '4px' }}>
             BEZEL TELEMETRY • {marker.minute === 0 ? '60' : marker.minute.toString().padStart(2, '0')} MIN
           </span>
@@ -56,9 +58,21 @@ export const TechnologyInspector: React.FC<TechnologyInspectorProps> = ({
             onClose();
           }}
           className="steel-button"
-          style={{ padding: '0.25rem', minWidth: '28px', minHeight: '28px' }}
+          style={{
+            padding: 0,
+            width: '32px',
+            height: '32px',
+            minWidth: '32px',
+            minHeight: '32px',
+            borderRadius: '50%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+          title="Close"
         >
-          <X size={13} />
+          <X size={15} />
         </button>
       </div>
 
@@ -111,14 +125,14 @@ export const TechnologyInspector: React.FC<TechnologyInspectorProps> = ({
       </div>
 
       <style>{`
-        @keyframes fadeInUp {
+        @keyframes techFadeInUp {
           from {
             opacity: 0;
-            transform: translateY(15px);
+            transform: translate(-50%, 15px);
           }
           to {
             opacity: 1;
-            transform: translateY(0);
+            transform: translate(-50%, 0);
           }
         }
       `}</style>

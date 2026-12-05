@@ -11,6 +11,8 @@ interface WatchGuideProps {
   onCycleFinish?: () => void;
   onCycleCrown?: () => void;
   crownPosition?: number;
+  isCrownActive?: boolean;
+  isTechOpen?: boolean;
 }
 
 export const WatchGuide: React.FC<WatchGuideProps> = ({
@@ -22,6 +24,8 @@ export const WatchGuide: React.FC<WatchGuideProps> = ({
   onCycleFinish,
   onCycleCrown,
   crownPosition = 0,
+  isCrownActive = false,
+  isTechOpen = false,
 }) => {
   const [hasSeenHint, setHasSeenHint] = useState(false);
 
@@ -107,7 +111,7 @@ export const WatchGuide: React.FC<WatchGuideProps> = ({
   return (
     <>
       {/* Subtle Interaction Hint Banner with perfect horizontal alignment */}
-      {!hasSeenHint && !isOpen && !isDrawerOpen && (
+      {!hasSeenHint && !isOpen && !isDrawerOpen && !isCrownActive && !isTechOpen && (
         <div
           className="watch-hint-pill"
           style={{
@@ -134,7 +138,7 @@ export const WatchGuide: React.FC<WatchGuideProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flex: 1, minWidth: 0 }}>
             <Sparkles size={16} color="#38bdf8" style={{ flexShrink: 0 }} />
             <span style={{ fontSize: '0.76rem', color: '#e2e8f0', fontWeight: 500, lineHeight: 1.4, textAlign: 'left' }}>
-              Click any <strong style={{ color: '#38bdf8' }}>Hour Marker (1–12)</strong> or <strong style={{ color: '#7dd3fc' }}>Bezel Number</strong> to navigate
+              Tap the watch: <strong style={{ color: '#38bdf8' }}>Dial Batons</strong> (Sections) • <strong style={{ color: '#7dd3fc' }}>Bezel</strong> (Tech) • <strong style={{ color: '#fbbf24' }}>Crown</strong> (Style)
             </span>
           </div>
           <button

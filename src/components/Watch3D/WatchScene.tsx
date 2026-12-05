@@ -17,6 +17,7 @@ interface WatchSceneProps {
   onFlipToCaseback?: () => void;
   onDrawerOpen?: boolean;
   isDrawerOpen: boolean;
+  isTechOpen?: boolean;
   isMobile: boolean;
   onOpenPoetByte?: () => void;
   isExploded?: boolean;
@@ -39,6 +40,7 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
   isCasebackView,
   onFlipToCaseback,
   isDrawerOpen,
+  isTechOpen = false,
   isMobile,
   onOpenPoetByte,
   isExploded = false,
@@ -156,6 +158,7 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
             selectedHour={selectedHour}
             isCasebackView={isCasebackView}
             isDrawerOpen={isDrawerOpen}
+            isTechOpen={isTechOpen}
             isMobile={isMobile}
             crownPosition={crownPosition}
           />

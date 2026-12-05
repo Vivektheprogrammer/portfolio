@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import { horologyAudio } from '../../audio/soundEffects';
 import { WatchFinish, WATCH_FINISHES, WATCH_FINISH_KEYS } from './materials';
 
@@ -29,6 +30,28 @@ export const WatchCrown: React.FC<WatchCrownProps> = ({
   const targetX = useRef<number>(2.52);
   const rotationX = useRef<number>(0);
   const dragStartY = useRef<number | null>(null);
+  const crownPulseRef = useRef<THREE.MeshBasicMaterial>(null);
+  const crownRippleMeshRef = useRef<THREE.Mesh>(null);
+  const crownRippleMatRef = useRef<THREE.MeshBasicMaterial>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (crownPulseRef.current) {
+      crownPulseRef.current.opacity = crownPosition > 0
+        ? 0.95
+        : 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2.5));
+    }
+    if (crownRippleMeshRef.current && crownRippleMatRef.current) {
+      if (crownPosition === 0) {
+        const cycle = (t * 0.65) % 1; // 0 -> 1 every ~1.5s
+        const scale = 1 + cycle * 1.4;
+        crownRippleMeshRef.current.scale.set(scale, scale, 1);
+        crownRippleMatRef.current.opacity = (1 - cycle) * 0.55;
+      } else {
+        crownRippleMatRef.current.opacity = 0;
+      }
+    }
+  });
 
   const mat = WATCH_FINISHES[finish] || WATCH_FINISHES.steel;
 
@@ -277,15 +300,56 @@ export const WatchCrown: React.FC<WatchCrownProps> = ({
           {/* Crown Emblem Star Inlay */}
           <mesh position={[0.115, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
             <ringGeometry args={[0.08, 0.12, 16]} />
-            <meshBasicMaterial color={crownPosition > 0 ? '#0284c7' : '#0f172a'} />
+            <meshBasicMaterial
+              ref={crownPulseRef}
+              transparent
+              color={crownPosition > 0 ? '#38bdf8' : '#7dd3fc'}
+            />
           </mesh>
         </group>
+
+        {/* Expanding Ripple Ring on Crown when pushed in (signals tappable) */}
+        <mesh ref={crownRippleMeshRef} position={[0.13, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <ringGeometry args={[0.18, 0.22, 24]} />
+          <meshBasicMaterial
+            ref={crownRippleMatRef}
+            color="#fbbf24"
+            transparent
+            opacity={0}
+            depthWrite={false}
+          />
+        </mesh>
 
         {/* Invisible Enlarged Hit Area for effortless clicking and dragging */}
         <mesh>
           <sphereGeometry args={[0.55, 16, 16]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
+
+        {/* Hover Tooltip (placed outside to the right) */}
+        {isHovered && (
+          <Html position={[0.92, 0.42, 0.1]} center distanceFactor={10} style={{ pointerEvents: 'none' }}>
+            <div
+              style={{
+                background: 'rgba(6, 12, 24, 0.94)',
+                border: '1px solid rgba(251, 191, 36, 0.6)',
+                borderRadius: '8px',
+                padding: '0.28rem 0.58rem',
+                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.85)',
+                whiteSpace: 'nowrap',
+                backdropFilter: 'blur(10px)',
+              }}
+            >
+              <div className="font-mono" style={{ fontSize: '0.68rem', fontWeight: 700, color: '#fbbf24' }}>
+                {crownPosition === 0
+                  ? 'CROWN · Pull'
+                  : crownPosition === 1
+                  ? 'POS 1 · Finish'
+                  : 'POS 2 · Chapters'}
+              </div>
+            </div>
+          </Html>
+        )}
       </group>
     </group>
   );

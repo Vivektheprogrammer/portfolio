@@ -20,13 +20,61 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
   const rotorRef = useRef<THREE.Group>(null);
   const balanceWheelRef = useRef<THREE.Group>(null);
   const escapeWheelRef = useRef<THREE.Group>(null);
+  const centerWheelRef = useRef<THREE.Group>(null);
+  const thirdWheelRef = useRef<THREE.Group>(null);
+  const fourthWheelRef = useRef<THREE.Group>(null);
+  const ratchetWheelRef = useRef<THREE.Group>(null);
 
   // Procedural high-resolution textures
   const casebackRingMap = useMemo(() => createCasebackRingTexture(), []);
   const genevaStripeMap = useMemo(() => createCaliberGenevaTexture(), []);
   const rotorMap = useMemo(() => createRotorTexture(), []);
 
-  // Smooth realistic physical oscillation for rotor and high-beat balance wheel
+  // Procedural Perlage (circular engine-turned graining) texture for mainplate
+  const perlageMap = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let r = 24; r < 260; r += 26) {
+        const count = Math.max(6, Math.floor((2 * Math.PI * r) / 26));
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2;
+          const cx = 256 + Math.cos(a) * r;
+          const cy = 256 + Math.sin(a) * r;
+          const grad = ctx.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 18);
+          grad.addColorStop(0, 'rgba(241, 245, 249, 0.55)');
+          grad.addColorStop(0.6, 'rgba(148, 163, 184, 0.25)');
+          grad.addColorStop(1, 'rgba(30, 41, 59, 0.45)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    return tex;
+  }, []);
+
+  // Helper to precompute gear teeth positions
+  const makeTeeth = (count: number, radius: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const a = (i / count) * Math.PI * 2;
+      return { x: Math.cos(a) * radius, y: Math.sin(a) * radius, rotZ: a };
+    });
+
+  const centerTeeth = useMemo(() => makeTeeth(36, 0.35), []);
+  const thirdTeeth = useMemo(() => makeTeeth(28, 0.285), []);
+  const fourthTeeth = useMemo(() => makeTeeth(24, 0.225), []);
+  const escapeTeeth = useMemo(() => makeTeeth(15, 0.165), []);
+  const ratchetTeeth = useMemo(() => makeTeeth(32, 0.325), []);
+
+  // Smooth realistic physical oscillation for rotor, gear train, and high-beat balance wheel
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
 
@@ -35,17 +83,19 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
       balanceWheelRef.current.rotation.z = Math.sin(t * 24) * 1.95;
     }
 
-    // Micro escapement tick rotation
-    if (escapeWheelRef.current) {
-      escapeWheelRef.current.rotation.z = t * 6;
-    }
+    // Micro escapement tick rotation & subtle gear train motion
+    if (escapeWheelRef.current) escapeWheelRef.current.rotation.z = t * 4.5;
+    if (fourthWheelRef.current) fourthWheelRef.current.rotation.z = -t * 0.45;
+    if (thirdWheelRef.current) thirdWheelRef.current.rotation.z = t * 0.18;
+    if (centerWheelRef.current) centerWheelRef.current.rotation.z = -t * 0.08;
+    if (ratchetWheelRef.current) ratchetWheelRef.current.rotation.z = t * 0.04;
 
     // Heavy automatic rotor pendulum inertia (natural gravitation sway)
     if (rotorRef.current) {
       rotorRef.current.rotation.z =
-        Math.sin(t * 1.4) * 0.95 +
-        Math.cos(t * 0.75) * 0.5 +
-        Math.sin(t * 3.2) * 0.12;
+        Math.sin(t * 1.1) * 0.85 +
+        Math.cos(t * 0.65) * 0.45 +
+        Math.sin(t * 2.4) * 0.1;
     }
   });
 
@@ -158,13 +208,36 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
 
         {/* Underlying Perlage Circular Graining Lower Plate */}
         <mesh position={[0, 0, 0.005]}>
-          <circleGeometry args={[1.14, 64]} />
+          <circleGeometry args={[1.15, 64]} />
           <meshStandardMaterial
-            color="#94a3b8"
-            metalness={0.92}
-            roughness={0.35}
+            map={perlageMap}
+            color="#cbd5e1"
+            metalness={0.9}
+            roughness={0.28}
           />
         </mesh>
+
+        {/* Brushed Steel Mainspring Barrel & Ratchet Wheel at 2 o'clock */}
+        <group ref={ratchetWheelRef} position={[0.48, 0.44, 0.012]}>
+          <mesh>
+            <circleGeometry args={[0.31, 32]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.96} roughness={0.2} />
+          </mesh>
+          <mesh position={[0, 0, 0.002]}>
+            <ringGeometry args={[0.12, 0.28, 32]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.95} roughness={0.25} />
+          </mesh>
+          {ratchetTeeth.map((tooth, i) => (
+            <mesh key={`ratchet-t-${i}`} position={[tooth.x, tooth.y, 0.002]} rotation={[0, 0, tooth.rotZ]}>
+              <boxGeometry args={[0.032, 0.018, 0.006]} />
+              <meshStandardMaterial color="#e2e8f0" metalness={0.97} roughness={0.18} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0, 0.005]}>
+            <circleGeometry args={[0.05, 16]} />
+            <meshStandardMaterial color="#0284c7" metalness={0.92} roughness={0.18} />
+          </mesh>
+        </group>
 
         {/* 3D Caliber Bridge 1 (Train Wheel Bridge - Top Half) */}
         <mesh position={[-0.15, 0.28, 0.014]}>
@@ -195,12 +268,18 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
         </mesh>
 
         {/* --- GOLDEN GEAR TRAIN WHEELS --- */}
-        {/* Center Wheel (Gold) */}
-        <group position={[0.22, 0.15, 0.016]}>
+        {/* Center Wheel (Gold with machined teeth) */}
+        <group ref={centerWheelRef} position={[0.22, 0.15, 0.016]}>
           <mesh rotation={[0, 0, 0.4]}>
             <ringGeometry args={[0.12, 0.34, 28]} />
             <meshStandardMaterial color="#fbbf24" metalness={0.97} roughness={0.15} />
           </mesh>
+          {centerTeeth.map((tooth, i) => (
+            <mesh key={`center-t-${i}`} position={[tooth.x, tooth.y, 0]} rotation={[0, 0, tooth.rotZ]}>
+              <boxGeometry args={[0.03, 0.018, 0.006]} />
+              <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
+            </mesh>
+          ))}
           {/* Wheel Spokes */}
           {[0, 72, 144, 216, 288].map((deg) => (
             <mesh key={`center-spoke-${deg}`} rotation={[0, 0, (deg * Math.PI) / 180]}>
@@ -210,12 +289,18 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
           ))}
         </group>
 
-        {/* Third Wheel (Gold) */}
-        <group position={[-0.26, -0.12, 0.016]}>
+        {/* Third Wheel (Gold with machined teeth) */}
+        <group ref={thirdWheelRef} position={[-0.26, -0.12, 0.016]}>
           <mesh>
             <ringGeometry args={[0.08, 0.28, 24]} />
             <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
           </mesh>
+          {thirdTeeth.map((tooth, i) => (
+            <mesh key={`third-t-${i}`} position={[tooth.x, tooth.y, 0]} rotation={[0, 0, tooth.rotZ]}>
+              <boxGeometry args={[0.028, 0.016, 0.006]} />
+              <meshStandardMaterial color="#fbbf24" metalness={0.97} roughness={0.15} />
+            </mesh>
+          ))}
           {[0, 90, 180, 270].map((deg) => (
             <mesh key={`third-spoke-${deg}`} rotation={[0, 0, (deg * Math.PI) / 180]}>
               <boxGeometry args={[0.02, 0.26, 0.005]} />
@@ -224,20 +309,38 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
           ))}
         </group>
 
-        {/* Fourth / Second Wheel (Gold with Steel Pinion) */}
-        <group position={[0, -0.42, 0.016]}>
+        {/* Fourth / Second Wheel (Gold with machined teeth & spokes) */}
+        <group ref={fourthWheelRef} position={[0, -0.42, 0.016]}>
           <mesh>
             <ringGeometry args={[0.06, 0.22, 20]} />
             <meshStandardMaterial color="#fbbf24" metalness={0.97} roughness={0.15} />
           </mesh>
+          {fourthTeeth.map((tooth, i) => (
+            <mesh key={`fourth-t-${i}`} position={[tooth.x, tooth.y, 0]} rotation={[0, 0, tooth.rotZ]}>
+              <boxGeometry args={[0.025, 0.014, 0.006]} />
+              <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
+            </mesh>
+          ))}
+          {[0, 120, 240].map((deg) => (
+            <mesh key={`fourth-spoke-${deg}`} rotation={[0, 0, (deg * Math.PI) / 180]}>
+              <boxGeometry args={[0.018, 0.2, 0.005]} />
+              <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
+            </mesh>
+          ))}
         </group>
 
-        {/* Escape Wheel (Fast rotating pinion) */}
+        {/* Escape Wheel (Fast rotating pinion with club teeth) */}
         <group ref={escapeWheelRef} position={[-0.42, -0.16, 0.018]}>
           <mesh>
             <ringGeometry args={[0.04, 0.16, 16]} />
             <meshStandardMaterial color="#eab308" metalness={0.98} roughness={0.12} />
           </mesh>
+          {escapeTeeth.map((tooth, i) => (
+            <mesh key={`escape-t-${i}`} position={[tooth.x, tooth.y, 0]} rotation={[0, 0, tooth.rotZ + 0.35]}>
+              <boxGeometry args={[0.024, 0.01, 0.005]} />
+              <meshStandardMaterial color="#fde047" metalness={0.98} roughness={0.1} />
+            </mesh>
+          ))}
         </group>
 
         {/* --- BALANCE WHEEL & ESCAPEMENT ASSEMBLY AT 7 O'CLOCK --- */}
@@ -354,9 +457,9 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
 
         {/* --- SKELETONIZED OSCILLATING WINDING ROTOR (2-TONE TUNGSTEN & 24K GOLD) --- */}
         <group ref={rotorRef} position={[0, 0, 0.038]}>
-          {/* Heavy 24K Gold Outer Semi-Circular Inertia Rim with Laser Inscription */}
-          <mesh position={[0, 0.44, 0]}>
-            <ringGeometry args={[0.3, 1.15, 64, 1, 0, Math.PI]} />
+          {/* Heavy 24K Gold Outer Semi-Circular Inertia Rim Centered on Hub */}
+          <mesh position={[0, 0, 0]}>
+            <ringGeometry args={[0.78, 1.09, 64, 1, 0, Math.PI]} />
             <meshStandardMaterial
               map={rotorMap}
               metalness={0.98}
@@ -365,14 +468,35 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
           </mesh>
 
           {/* Polished Gold Bevel Rim */}
-          <mesh position={[0, 0.44, 0.006]}>
-            <ringGeometry args={[1.13, 1.16, 64, 1, 0, Math.PI]} />
+          <mesh position={[0, 0, 0.004]}>
+            <ringGeometry args={[1.07, 1.1, 64, 1, 0, Math.PI]} />
             <meshStandardMaterial color="#fef08a" metalness={0.99} roughness={0.06} />
           </mesh>
 
-          {/* Inner Skeletonized Rhodium Cutout Bridge with Côtes de Genève */}
-          <mesh position={[0, 0.38, 0.008]}>
-            <ringGeometry args={[0.45, 0.98, 32, 1, Math.PI * 0.12, Math.PI * 0.76]} />
+          {/* 3 Skeletonized Rotor Spokes Connecting Hub to Outer Rim */}
+          {[30, 90, 150].map((deg) => {
+            const rad = (deg * Math.PI) / 180;
+            const rMid = 0.54;
+            return (
+              <mesh
+                key={`rotor-spoke-${deg}`}
+                position={[Math.cos(rad) * rMid, Math.sin(rad) * rMid, 0.003]}
+                rotation={[0, 0, rad - Math.PI / 2]}
+              >
+                <boxGeometry args={[0.075, 0.56, 0.01]} />
+                <meshStandardMaterial
+                  map={genevaStripeMap}
+                  color="#e2e8f0"
+                  metalness={0.97}
+                  roughness={0.16}
+                />
+              </mesh>
+            );
+          })}
+
+          {/* Inner Skeletonized Rhodium Cutout Bridge */}
+          <mesh position={[0, 0, 0.005]}>
+            <ringGeometry args={[0.26, 0.42, 32, 1, 0, Math.PI]} />
             <meshStandardMaterial
               map={genevaStripeMap}
               color="#cbd5e1"
@@ -381,9 +505,9 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
             />
           </mesh>
 
-          {/* Central Ball Bearing Hub Ring */}
-          <mesh position={[0, 0, 0.012]}>
-            <cylinderGeometry args={[0.28, 0.28, 0.025, 32]} />
+          {/* Central Ball Bearing Hub Ring (properly oriented flat to Z) */}
+          <mesh position={[0, 0, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.26, 0.26, 0.02, 32]} />
             <meshStandardMaterial color="#e2e8f0" metalness={0.98} roughness={0.1} />
           </mesh>
 

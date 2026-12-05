@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import * as THREE from 'three';
+import { Html } from '@react-three/drei';
 import { createBezelTexture } from './materials';
 import { BEZEL_MARKERS } from '../../data/portfolioData';
 import { horologyAudio } from '../../audio/soundEffects';
@@ -33,6 +34,7 @@ export const WatchBezel: React.FC<WatchBezelProps> = ({
         x,
         y,
         rotZ,
+        angle,
       };
     });
   }, []);
@@ -136,6 +138,34 @@ export const WatchBezel: React.FC<WatchBezelProps> = ({
           </group>
         );
       })}
+
+      {/* Outer Hover Tooltip (outside the bezel so it never covers the watch) */}
+      {hoveredMinute !== null && (() => {
+        const m = markers.find((mk) => mk.minute === hoveredMinute);
+        if (!m) return null;
+        const rOut = 2.88;
+        const tx = Math.cos(m.angle) * rOut;
+        const ty = Math.sin(m.angle) * rOut;
+        return (
+          <Html position={[tx, ty, 0.16]} center distanceFactor={10} style={{ pointerEvents: 'none' }}>
+            <div
+              style={{
+                background: 'rgba(6, 12, 24, 0.94)',
+                border: '1px solid rgba(56, 189, 248, 0.6)',
+                borderRadius: '8px',
+                padding: '0.28rem 0.6rem',
+                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.85)',
+                whiteSpace: 'nowrap',
+                backdropFilter: 'blur(10px)',
+              }}
+            >
+              <div className="font-mono" style={{ fontSize: '0.68rem', fontWeight: 700, color: '#38bdf8' }}>
+                {m.minute === 0 ? '60' : m.minute.toString().padStart(2, '0')}m · {m.name}
+              </div>
+            </div>
+          </Html>
+        );
+      })()}
     </group>
   );
 };

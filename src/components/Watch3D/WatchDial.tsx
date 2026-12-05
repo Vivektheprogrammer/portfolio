@@ -1,7 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import { createDialTexture, createDialBumpMap, createDateTexture } from './materials';
 import { horologyAudio } from '../../audio/soundEffects';
+import { HOUR_SECTIONS } from '../../data/portfolioData';
 
 interface WatchDialProps {
   selectedHour: number;
@@ -14,6 +17,56 @@ export const WatchDial: React.FC<WatchDialProps> = ({
   onSelectHour,
 }) => {
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
+  const markerGroupRefs = useRef<(THREE.Group | null)[]>([]);
+  const inlayRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+  const baseRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const inlayTwelveRefs = useRef<THREE.MeshBasicMaterial | null>(null);
+  const baseTwelveRefs = useRef<THREE.MeshStandardMaterial | null>(null);
+  const whiteColor = useMemo(() => new THREE.Color('#ffffff'), []);
+  const silverColor = useMemo(() => new THREE.Color('#f1f5f9'), []);
+  const brightLumeColor = useMemo(() => new THREE.Color('#0b2545'), []); // Deep navy sapphire blending with bezel & dial
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    // Strictly one baton at a time rotating clockwise (12 -> 1 -> 2 ... -> 11) at a calm pace
+    const progress = (t * 1.25) % 12;
+    const step = Math.floor(progress);
+    const activeHour = step === 0 ? 12 : step;
+    const phase = progress - step; // 0..1 within this single baton's turn
+    const singleBlink = Math.sin(phase * Math.PI); // Smooth light on/off for the active baton
+
+    for (let h = 1; h <= 12; h++) {
+      const isInteractiveActive = selectedHour === h || hoveredHour === h;
+      const blink = !isInteractiveActive && h === activeHour ? singleBlink : 0;
+
+      const grp = markerGroupRefs.current[h];
+      if (grp) {
+        const s = isInteractiveActive ? 1.12 : 1 + blink * 0.28;
+        grp.scale.set(s, s, 1 + blink * 0.4);
+        grp.position.z = 0.02 + blink * 0.045;
+      }
+
+      if (isInteractiveActive) continue;
+
+      const inlay = inlayRefs.current[h];
+      if (inlay) {
+        inlay.color.copy(whiteColor).lerp(brightLumeColor, blink);
+      }
+      const base = baseRefs.current[h];
+      if (base) {
+        base.color.copy(silverColor).lerp(brightLumeColor, blink);
+      }
+
+      if (h === 12) {
+        if (inlayTwelveRefs.current) {
+          inlayTwelveRefs.current.color.copy(whiteColor).lerp(brightLumeColor, blink);
+        }
+        if (baseTwelveRefs.current) {
+          baseTwelveRefs.current.color.copy(silverColor).lerp(brightLumeColor, blink);
+        }
+      }
+    }
+  });
 
   // Generate procedural textures once
   const dialMap = useMemo(() => createDialTexture(), []);
@@ -133,6 +186,9 @@ export const WatchDial: React.FC<WatchDialProps> = ({
         return (
           <group
             key={`hour-marker-${hour}`}
+            ref={(el) => {
+              markerGroupRefs.current[hour] = el;
+            }}
             position={[markerX, y, 0.02]}
             rotation={[0, 0, rotZ]}
             onClick={(e) => {
@@ -155,6 +211,9 @@ export const WatchDial: React.FC<WatchDialProps> = ({
             <mesh castShadow position={[0, 0, 0.015]}>
               <boxGeometry args={[markerWidth, markerLength, 0.03]} />
               <meshStandardMaterial
+                ref={(el) => {
+                  baseRefs.current[hour] = el;
+                }}
                 color={
                   isSelected
                     ? '#38bdf8'
@@ -171,6 +230,9 @@ export const WatchDial: React.FC<WatchDialProps> = ({
             <mesh position={[0, 0, 0.032]}>
               <boxGeometry args={[markerWidth * 0.65, markerLength * 0.7, 0.005]} />
               <meshBasicMaterial
+                ref={(el) => {
+                  inlayRefs.current[hour] = el;
+                }}
                 color={
                   isSelected
                     ? '#38bdf8'
@@ -187,6 +249,7 @@ export const WatchDial: React.FC<WatchDialProps> = ({
                 <mesh castShadow position={[0, 0, 0.015]}>
                   <boxGeometry args={[markerWidth, markerLength, 0.03]} />
                   <meshStandardMaterial
+                    ref={baseTwelveRefs}
                     color={isSelected ? '#38bdf8' : isHovered ? '#7dd3fc' : '#f1f5f9'}
                     metalness={0.94}
                     roughness={0.12}
@@ -195,7 +258,8 @@ export const WatchDial: React.FC<WatchDialProps> = ({
                 <mesh position={[0, 0, 0.032]}>
                   <boxGeometry args={[markerWidth * 0.65, markerLength * 0.7, 0.005]} />
                   <meshBasicMaterial
-                    color={isSelected ? '#38bdf8' : '#ffffff'}
+                    ref={inlayTwelveRefs}
+                    color={isSelected ? '#38bdf8' : isHovered ? '#a5f3fc' : '#ffffff'}
                   />
                 </mesh>
               </group>
@@ -209,6 +273,34 @@ export const WatchDial: React.FC<WatchDialProps> = ({
           </group>
         );
       })}
+
+      {/* Outer Hover Tooltip (placed outside the bezel so it never covers the watch) */}
+      {hoveredHour !== null && (() => {
+        const item = hourIndices.find((i) => i.hour === hoveredHour);
+        if (!item) return null;
+        const rOut = 2.85;
+        const tx = Math.cos(item.angle) * rOut;
+        const ty = Math.sin(item.angle) * rOut;
+        return (
+          <Html position={[tx, ty, 0.22]} center distanceFactor={10} style={{ pointerEvents: 'none' }}>
+            <div
+              style={{
+                background: 'rgba(6, 12, 24, 0.94)',
+                border: '1px solid rgba(56, 189, 248, 0.6)',
+                borderRadius: '8px',
+                padding: '0.28rem 0.6rem',
+                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.85)',
+                whiteSpace: 'nowrap',
+                backdropFilter: 'blur(10px)',
+              }}
+            >
+              <div className="font-mono" style={{ fontSize: '0.68rem', fontWeight: 700, color: '#38bdf8' }}>
+                {hoveredHour.toString().padStart(2, '0')} · {HOUR_SECTIONS[hoveredHour]?.label}
+              </div>
+            </div>
+          </Html>
+        );
+      })()}
     </group>
   );
 };

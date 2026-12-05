@@ -8,6 +8,7 @@ interface CameraRigProps {
   selectedHour: number;
   isCasebackView: boolean;
   isDrawerOpen: boolean;
+  isTechOpen?: boolean;
   isMobile: boolean;
   crownPosition?: number;
 }
@@ -16,6 +17,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   selectedHour,
   isCasebackView,
   isDrawerOpen,
+  isTechOpen = false,
   isMobile,
   crownPosition = 0,
 }) => {
@@ -31,7 +33,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   useEffect(() => {
     isTransitioning.current = true;
     if (isMobile) {
-      if (isDrawerOpen) {
+      if (isDrawerOpen || isTechOpen) {
         // Shift camera down so the full watch is centered in the upper visible area
         targetPos.current.set(0, -1.9, 7.6);
         targetLookAt.current.set(0, -1.9, 0);
@@ -48,7 +50,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
         targetLookAt.current.set(0, 0, 0);
       }
     }
-  }, [selectedHour, isDrawerOpen, isMobile, isCasebackView, crownPosition]);
+  }, [selectedHour, isDrawerOpen, isTechOpen, isMobile, isCasebackView, crownPosition]);
 
   useFrame((_, delta) => {
     // Only reposition when a programmatic chapter/view change is active
