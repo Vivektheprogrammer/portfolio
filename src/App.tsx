@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Monitor, X } from 'lucide-react';
+import { Analytics } from '@vercel/analytics/react';
 import { WatchScene } from './components/Watch3D/WatchScene';
 import { TopHeader } from './components/HUD/TopHeader';
 import { SectionDossier } from './components/HUD/SectionDossier';
@@ -313,6 +314,9 @@ export const App: React.FC = () => {
         isTurbo={isTurbo}
         onToggleTurbo={() => setIsTurbo((prev) => !prev)}
       />
+
+      {/* Vercel Web Analytics */}
+      <Analytics />
     </div>
   );
 };
