@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { ContactShadows, Float, Loader, Environment } from '@react-three/drei';
+import { ContactShadows, Loader } from '@react-three/drei';
 import { WatchModel } from './WatchModel';
 import { CameraRig } from './CameraRig';
 
@@ -63,9 +63,7 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
         }}
         dpr={typeof window !== 'undefined' ? Math.min(window.devicePixelRatio, 2) : 1}
       >
-        {/* Studio HDRI Environment Reflections for photorealistic steel & glass */}
-        <Environment preset="city" environmentIntensity={isMatrixMode ? 0.04 : 0.88} />
-
+        {/* Local studio lighting keeps the first watch render independent of a remote HDRI asset. */}
         {/* Ambient & Studio Lights */}
         <ambientLight intensity={isMatrixMode ? 0.05 : 0.65} color={isMatrixMode ? '#001a0a' : '#0f172a'} />
         
