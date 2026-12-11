@@ -16,7 +16,7 @@ An interactive 3D luxury timepiece web application showcasing my software develo
 - **12 Dial Hour Navigation**:
   - `12:00` — **HOME** · The Chrono System & Personal Philosophy
   - `01:00` — **ABOUT** · Engineering Profile & Core Architecture
-  - `02:00` — **EXPERIENCE** · Professional Timeline (SlickMachine)
+  - `02:00` — **EXPERIENCE** · Professional Timeline (Slick Machine)
   - `03:00` — **PROJECTS** · Systems & Full-Stack Applications (AirVision, PlateShare)
   - `04:00` — **SKILLS** · Technical Repertoire (Java, Python, Spring Boot, AWS, Docker, Kubernetes)
   - `05:00` — **RESUME** · Documentation & Resume PDF Download

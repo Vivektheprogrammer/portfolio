@@ -181,7 +181,7 @@ export const BEZEL_MARKERS: BezelMarker[] = [
     name: 'Java',
     category: 'Programming Languages',
     description: 'Core language for enterprise-grade backend microservices, concurrency, and OOP architecture.',
-    relatedProjects: ['SlickMachine Backend'],
+    relatedProjects: ['Slick Machine Backend'],
     relatedSkills: ['Spring Boot', 'Hibernate', 'REST APIs', 'Microservices', 'WebSockets', 'Maven']
   },
   {
@@ -205,7 +205,7 @@ export const BEZEL_MARKERS: BezelMarker[] = [
     name: 'Spring Boot',
     category: 'Backend Frameworks',
     description: 'Enterprise framework for REST APIs, JWT authentication, data synchronization, and WebSocket services.',
-    relatedProjects: ['SlickMachine Backend Services'],
+    relatedProjects: ['Slick Machine Backend Services'],
     relatedSkills: ['Microservices', 'Hibernate', 'REST APIs', 'AES-256-GCM', 'WebSockets']
   },
   {
@@ -213,7 +213,7 @@ export const BEZEL_MARKERS: BezelMarker[] = [
     name: 'PostgreSQL & PostGIS',
     category: 'Relational & Spatial Databases',
     description: 'High-performance ACID database with PostGIS extensions for spatial data and indexing.',
-    relatedProjects: ['AirVision', 'SlickMachine Staging/Prod'],
+    relatedProjects: ['AirVision', 'Slick Machine Staging/Prod'],
     relatedSkills: ['PostgreSQL', 'PostGIS', 'SQLAlchemy', 'MySQL', 'MongoDB', 'ObjectBox']
   },
   {
@@ -229,7 +229,7 @@ export const BEZEL_MARKERS: BezelMarker[] = [
     name: 'Docker',
     category: 'Containerization',
     description: 'Containerized production workloads and multi-service orchestration with Docker Compose.',
-    relatedProjects: ['SlickMachine Deployments', 'AirVision Containerization'],
+    relatedProjects: ['Slick Machine Deployments', 'AirVision Containerization'],
     relatedSkills: ['Docker', 'Docker Compose', 'Linux Environments', 'Container Registry']
   },
   {
@@ -261,7 +261,7 @@ export const BEZEL_MARKERS: BezelMarker[] = [
     name: 'Observability & Monitoring',
     category: 'Production Reliability',
     description: 'Telemetry and metrics stack utilizing Prometheus, Grafana, Loki, Promtail, and Alertmanager.',
-    relatedProjects: ['SlickMachine Production Monitoring'],
+    relatedProjects: ['Slick Machine Production Monitoring'],
     relatedSkills: ['Prometheus', 'Grafana', 'Loki', 'Promtail', 'Alertmanager']
   },
   {
@@ -269,7 +269,7 @@ export const BEZEL_MARKERS: BezelMarker[] = [
     name: 'System Design & Security',
     category: 'Architectural Foundations',
     description: 'Architecting for high availability, AES-256-GCM encryption, JWT security, and low-latency sync.',
-    relatedProjects: ['SlickMachine Enterprise Backend'],
+    relatedProjects: ['Slick Machine Enterprise Backend'],
     relatedSkills: ['System Design', 'API Design', 'AES-256-GCM', 'JWT', 'Performance Optimization']
   }
 ];
@@ -308,7 +308,7 @@ export const PORTFOLIO_DATA = {
   experiences: [
     {
       id: 'slickmachine-sde',
-      company: 'SlickMachine',
+      company: 'Slick Machine',
       location: 'Bengaluru, India',
       role: 'Software Development Engineer',
       period: 'February 2026 – Present',
@@ -544,7 +544,7 @@ export const PORTFOLIO_DATA = {
         'MCA · Bangalore Institute of Technology'
       ],
       selectedWork: [
-        'SlickMachine',
+        'Slick Machine',
         'AirVision',
         'PlateShare',
         'PoetByte',

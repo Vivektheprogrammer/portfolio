@@ -18,7 +18,7 @@ export const App: React.FC = () => {
   const [selectedMinute, setSelectedMinute] = useState<number | null>(null);
   const [isRealTime, setIsRealTime] = useState<boolean>(true);
   const [isCasebackView, setIsCasebackView] = useState<boolean>(false);
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(true);
   const [isMobile, setIsMobile] = useState<boolean>(false);
   const [isWebGLSupported, setIsWebGLSupported] = useState<boolean>(true);
   const [showDesktopTip, setShowDesktopTip] = useState<boolean>(true);

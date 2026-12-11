@@ -22,7 +22,7 @@ export const ExperienceSection: React.FC = () => {
           Professional Experience
         </h2>
         <p className="font-tech" style={{ fontSize: '0.84rem', color: '#94a3b8' }}>
-          Engineering production backends, cloud deployments, and mobile architectures at SlickMachine.
+          Engineering production backends, cloud deployments, and mobile architectures at Slick Machine.
         </p>
       </div>
 
