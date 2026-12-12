@@ -15,7 +15,6 @@ interface WatchSceneProps {
   onToggleRealTime: () => void;
   isCasebackView: boolean;
   onFlipToCaseback?: () => void;
-  onDrawerOpen?: boolean;
   isDrawerOpen: boolean;
   isTechOpen?: boolean;
   isMobile: boolean;

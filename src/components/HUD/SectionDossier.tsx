@@ -216,6 +216,7 @@ export const SectionDossier: React.FC<SectionDossierProps> = ({
               className="steel-button"
               style={{ padding: '0.2rem 0.35rem', fontSize: '0.68rem', minHeight: '28px', minWidth: '28px', width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               title="Previous Hour Marker"
+              aria-label="Previous Hour Marker"
             >
               <ChevronLeft size={13} />
             </button>
@@ -229,6 +230,7 @@ export const SectionDossier: React.FC<SectionDossierProps> = ({
               className="steel-button"
               style={{ padding: '0.2rem 0.35rem', fontSize: '0.68rem', minHeight: '28px', minWidth: '28px', width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               title="Next Hour Marker"
+              aria-label="Next Hour Marker"
             >
               <ChevronRight size={13} />
             </button>
@@ -263,6 +265,7 @@ export const SectionDossier: React.FC<SectionDossierProps> = ({
             className="steel-button"
             style={{ padding: '0.2rem', minWidth: '28px', minHeight: '28px', width: '28px', height: '28px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             title="Minimize Dossier"
+            aria-label="Minimize Dossier"
           >
             <X size={14} />
           </button>

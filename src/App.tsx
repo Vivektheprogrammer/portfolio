@@ -1,17 +1,30 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { Monitor, X } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
-import { WatchScene } from './components/Watch3D/WatchScene';
 import { TopHeader } from './components/HUD/TopHeader';
 import { SectionDossier } from './components/HUD/SectionDossier';
-import { TechnologyInspector } from './components/HUD/TechnologyInspector';
-import { WatchGuide } from './components/HUD/WatchGuide';
-import { CaliberTerminal } from './components/HUD/CaliberTerminal';
-import { CrownSettingBar } from './components/HUD/CrownSettingBar';
-import { WebGLFallback } from './components/Fallback/WebGLFallback';
 
 import { WatchFinish } from './components/Watch3D/materials';
 import { horologyAudio } from './audio/soundEffects';
+
+const WatchScene = lazy(() =>
+  import('./components/Watch3D/WatchScene').then((m) => ({ default: m.WatchScene }))
+);
+const TechnologyInspector = lazy(() =>
+  import('./components/HUD/TechnologyInspector').then((m) => ({ default: m.TechnologyInspector }))
+);
+const WatchGuide = lazy(() =>
+  import('./components/HUD/WatchGuide').then((m) => ({ default: m.WatchGuide }))
+);
+const CaliberTerminal = lazy(() =>
+  import('./components/HUD/CaliberTerminal').then((m) => ({ default: m.CaliberTerminal }))
+);
+const CrownSettingBar = lazy(() =>
+  import('./components/HUD/CrownSettingBar').then((m) => ({ default: m.CrownSettingBar }))
+);
+const WebGLFallback = lazy(() =>
+  import('./components/Fallback/WebGLFallback').then((m) => ({ default: m.WebGLFallback }))
+);
 
 export const App: React.FC = () => {
   const [selectedHour, setSelectedHour] = useState<number>(12);
@@ -33,6 +46,28 @@ export const App: React.FC = () => {
   const [isMatrixMode, setIsMatrixMode] = useState<boolean>(false);
   const [isTurbo, setIsTurbo] = useState<boolean>(false);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(() => {
+    try {
+      const saved = typeof window !== 'undefined' && window.localStorage.getItem('watch-muted') === 'true';
+      horologyAudio.isMuted = saved;
+      return saved;
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleMute = useCallback(() => {
+    setIsMuted((prev) => {
+      const next = !prev;
+      horologyAudio.isMuted = next;
+      try {
+        window.localStorage.setItem('watch-muted', String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   // Check viewport and WebGL availability
   useEffect(() => {
@@ -118,7 +153,9 @@ export const App: React.FC = () => {
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
 
       if (e.key === 'f' || e.key === 'F') {
         setIsCasebackView((prev) => !prev);
@@ -196,6 +233,7 @@ export const App: React.FC = () => {
               flexShrink: 0,
             }}
             title="Dismiss tip"
+            aria-label="Dismiss tip"
           >
             <X size={12} />
           </button>
@@ -203,95 +241,106 @@ export const App: React.FC = () => {
       )}
 
       {/* Interactive Caliber Hacker Terminal */}
-      <CaliberTerminal
-        isOpen={isTerminalOpen}
-        onClose={() => setIsTerminalOpen(false)}
-        isExploded={isExploded}
-        onToggleExplode={() => setIsExploded((prev) => !prev)}
-        isCasebackView={isCasebackView}
-        onFlipToCaseback={() => setIsCasebackView((prev) => !prev)}
-        isMatrixMode={isMatrixMode}
-        onToggleMatrixMode={() => setIsMatrixMode((prev) => !prev)}
-        isTurbo={isTurbo}
-        onToggleTurbo={() => setIsTurbo((prev) => !prev)}
-        onSelectHour={handleSelectHour}
-      />
+      <Suspense fallback={null}>
+        {isTerminalOpen && (
+          <CaliberTerminal
+            isOpen={isTerminalOpen}
+            onClose={() => setIsTerminalOpen(false)}
+            isExploded={isExploded}
+            onToggleExplode={() => setIsExploded((prev) => !prev)}
+            isCasebackView={isCasebackView}
+            onFlipToCaseback={() => setIsCasebackView((prev) => !prev)}
+            isMatrixMode={isMatrixMode}
+            onToggleMatrixMode={() => setIsMatrixMode((prev) => !prev)}
+            isTurbo={isTurbo}
+            onToggleTurbo={() => setIsTurbo((prev) => !prev)}
+            onSelectHour={handleSelectHour}
+          />
+        )}
 
-      {/* Interactive Watch Operation Guide */}
-      <WatchGuide
-        onSelectHour={handleSelectHour}
-        onFlipToCaseback={() => setIsCasebackView((prev) => !prev)}
-        isOpen={isGuideOpen}
-        onClose={() => setIsGuideOpen(false)}
-        isDrawerOpen={isDrawerOpen}
-        onCycleFinish={handleCycleFinish}
-        onCycleCrown={handleCycleCrown}
-        crownPosition={crownPosition}
-        isCrownActive={crownPosition > 0}
-        isTechOpen={selectedMinute !== null}
-      />
+        {/* Interactive Watch Operation Guide */}
+        <WatchGuide
+          onSelectHour={handleSelectHour}
+          onFlipToCaseback={() => setIsCasebackView((prev) => !prev)}
+          isOpen={isGuideOpen}
+          onClose={() => setIsGuideOpen(false)}
+          isDrawerOpen={isDrawerOpen}
+          onCycleFinish={handleCycleFinish}
+          onCycleCrown={handleCycleCrown}
+          crownPosition={crownPosition}
+          isCrownActive={crownPosition > 0}
+          isTechOpen={selectedMinute !== null}
+        />
 
-      {/* Tap-friendly Crown Controls when Crown is Pulled */}
-      <CrownSettingBar
-        isOpen={crownPosition > 0 && !isDrawerOpen}
-        selectedHour={selectedHour}
-        onSelectHour={(h) => setSelectedHour(h)}
-        onOpenSection={(h) => {
-          setCrownPosition(0);
-          handleSelectHour(h);
-        }}
-        onClose={() => {
-          setCrownPosition(0);
-          setIsRealTime(true);
-        }}
-        finish={watchFinish}
-        onChangeFinish={setWatchFinish}
-        isMobile={isMobile}
-      />
+        {/* Tap-friendly Crown Controls when Crown is Pulled */}
+        {crownPosition > 0 && !isDrawerOpen && (
+          <CrownSettingBar
+            isOpen={crownPosition > 0 && !isDrawerOpen}
+            selectedHour={selectedHour}
+            onSelectHour={(h) => setSelectedHour(h)}
+            onOpenSection={(h) => {
+              setCrownPosition(0);
+              handleSelectHour(h);
+            }}
+            onClose={() => {
+              setCrownPosition(0);
+              setIsRealTime(true);
+            }}
+            finish={watchFinish}
+            onChangeFinish={setWatchFinish}
+            isMobile={isMobile}
+          />
+        )}
+      </Suspense>
 
       {/* Primary 3D Watch Experience or 2D WebGL Fallback */}
       <main style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 1 }}>
-        {isWebGLSupported ? (
-          <WatchScene
-            selectedHour={selectedHour}
-            onSelectHour={handleSelectHour}
-            selectedMinute={selectedMinute}
-            onSelectMinute={handleSelectMinute}
-            isRealTime={isRealTime}
-            onToggleRealTime={() => setIsRealTime((prev) => !prev)}
-            isCasebackView={isCasebackView}
-            onDrawerOpen={isDrawerOpen}
-            isDrawerOpen={isDrawerOpen}
-            isTechOpen={selectedMinute !== null}
-            isMobile={isMobile}
-            onOpenPoetByte={() => window.open('https://poetbyte.vercel.app/', '_blank')}
-            isExploded={isExploded}
-            isMatrixMode={isMatrixMode}
-            isTurbo={isTurbo}
-            crownPosition={crownPosition}
-            onCycleCrown={handleCycleCrown}
-            finish={watchFinish}
-            onChangeFinish={setWatchFinish}
-            onCycleFinish={handleCycleFinish}
-          />
-        ) : (
-          <WebGLFallback
-            selectedHour={selectedHour}
-            onSelectHour={handleSelectHour}
-            selectedMinute={selectedMinute}
-            onSelectMinute={handleSelectMinute}
-            isCasebackView={isCasebackView}
-            onFlipToCaseback={() => setIsCasebackView((prev) => !prev)}
-          />
-        )}
+        <Suspense fallback={null}>
+          {isWebGLSupported ? (
+            <WatchScene
+              selectedHour={selectedHour}
+              onSelectHour={handleSelectHour}
+              selectedMinute={selectedMinute}
+              onSelectMinute={handleSelectMinute}
+              isRealTime={isRealTime}
+              onToggleRealTime={() => setIsRealTime((prev) => !prev)}
+              isCasebackView={isCasebackView}
+              isDrawerOpen={isDrawerOpen}
+              isTechOpen={selectedMinute !== null}
+              isMobile={isMobile}
+              onOpenPoetByte={() => window.open('https://poetbyte.vercel.app/', '_blank')}
+              isExploded={isExploded}
+              isMatrixMode={isMatrixMode}
+              isTurbo={isTurbo}
+              crownPosition={crownPosition}
+              onCycleCrown={handleCycleCrown}
+              finish={watchFinish}
+              onChangeFinish={setWatchFinish}
+              onCycleFinish={handleCycleFinish}
+            />
+          ) : (
+            <WebGLFallback
+              selectedHour={selectedHour}
+              onSelectHour={handleSelectHour}
+              selectedMinute={selectedMinute}
+              onSelectMinute={handleSelectMinute}
+              isCasebackView={isCasebackView}
+              onFlipToCaseback={() => setIsCasebackView((prev) => !prev)}
+            />
+          )}
+        </Suspense>
       </main>
 
       {/* Technology Detail Drawer when Bezel Minute is clicked */}
-      <TechnologyInspector
-        minute={selectedMinute}
-        onClose={() => setSelectedMinute(null)}
-        onSelectHour={handleSelectHour}
-      />
+      <Suspense fallback={null}>
+        {selectedMinute !== null && (
+          <TechnologyInspector
+            minute={selectedMinute}
+            onClose={() => setSelectedMinute(null)}
+            onSelectHour={handleSelectHour}
+          />
+        )}
+      </Suspense>
 
       {/* Master Section Dossier / Content Reader */}
       <SectionDossier
@@ -304,8 +353,8 @@ export const App: React.FC = () => {
         onToggleRealTime={() => setIsRealTime((prev) => !prev)}
         isCasebackView={isCasebackView}
         onFlipToCaseback={() => setIsCasebackView((prev) => !prev)}
-        isMuted={false}
-        onToggleMute={() => {}}
+        isMuted={isMuted}
+        onToggleMute={handleToggleMute}
         onSelectMinute={handleSelectMinute}
         isExploded={isExploded}
         onToggleExplode={() => setIsExploded((prev) => !prev)}

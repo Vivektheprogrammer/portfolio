@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -62,10 +62,12 @@ export const WatchModel: React.FC<WatchModelProps> = ({
   const matrixLightRef = useRef<THREE.PointLight>(null);
 
   const explodeProgress = useRef(0);
+  const showLabelsRef = useRef(false);
   const [showLabels, setShowLabels] = React.useState(false);
 
   // Store original materials keyed by mesh uuid so we can restore them
   const originalMaterials = useRef<Map<string, THREE.Material | THREE.Material[]>>(new Map());
+  const matrixClonedMaterials = useRef<THREE.Material[]>([]);
   const matrixApplied = useRef(false);
 
   // Shared neon wireframe material for matrix mode
@@ -75,6 +77,14 @@ export const WatchModel: React.FC<WatchModelProps> = ({
     transparent: true,
     opacity: 0.85,
   }), []);
+
+  useEffect(() => {
+    return () => {
+      matrixClonedMaterials.current.forEach((mat) => mat.dispose());
+      matrixClonedMaterials.current = [];
+      matrixMaterial.dispose();
+    };
+  }, [matrixMaterial]);
 
   useFrame((_, delta) => {
     if (!groupRef.current) return;
@@ -93,12 +103,13 @@ export const WatchModel: React.FC<WatchModelProps> = ({
           // Slight hue variation per layer z-position for depth
           const hue = 0.38 + (mesh.position.z + 2) * 0.015;
           mat.color.setHSL(hue, 1, 0.6);
+          matrixClonedMaterials.current.push(mat);
           mesh.material = mat;
         }
       });
       matrixApplied.current = true;
     } else if (!isMatrixMode && matrixApplied.current) {
-      // Restore all original materials
+      // Restore all original materials and dispose temporary matrix clones
       groupRef.current.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
@@ -106,6 +117,8 @@ export const WatchModel: React.FC<WatchModelProps> = ({
           if (orig) mesh.material = orig as THREE.Material;
         }
       });
+      matrixClonedMaterials.current.forEach((mat) => mat.dispose());
+      matrixClonedMaterials.current = [];
       originalMaterials.current.clear();
       matrixApplied.current = false;
     }
@@ -124,7 +137,11 @@ export const WatchModel: React.FC<WatchModelProps> = ({
     explodeProgress.current = THREE.MathUtils.lerp(explodeProgress.current, targetExplode, delta * 3.8);
     const p = explodeProgress.current;
 
-    setShowLabels(p > 0.45);
+    const shouldShowLabels = p > 0.45;
+    if (shouldShowLabels !== showLabelsRef.current) {
+      showLabelsRef.current = shouldShowLabels;
+      setShowLabels(shouldShowLabels);
+    }
 
     // Apply Z-offsets to separate floating mechanical tiers
     if (crystalGroupRef.current) crystalGroupRef.current.position.z = p * 2.1;
