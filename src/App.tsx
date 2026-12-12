@@ -168,20 +168,22 @@ export const App: React.FC = () => {
       } else if (e.key === 'p' || e.key === 'P' || e.key === 'w' || e.key === 'W') {
         handleCycleCrown();
       } else if (e.key === 'm' || e.key === 'M') {
-        handleCycleFinish();
+        handleToggleMute();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleCycleCrown, handleCycleFinish]);
+  }, [handleCycleCrown, handleToggleMute]);
 
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden', background: '#04070d' }}>
-      {/* Clean Top Header with Brand on Left and GUIDE on Right */}
+      {/* Clean Top Header with Brand on Left and Mute + GUIDE on Right */}
       <TopHeader
         onSelectHour={handleSelectHour}
         onOpenGuide={() => setIsGuideOpen(true)}
+        isMuted={isMuted}
+        onToggleMute={handleToggleMute}
       />
 
       {/* Friendly Mobile Note: Prefer Desktop for Best 3D Horological Experience */}
@@ -338,6 +340,8 @@ export const App: React.FC = () => {
             minute={selectedMinute}
             onClose={() => setSelectedMinute(null)}
             onSelectHour={handleSelectHour}
+            isCrownOpen={crownPosition > 0 && !isDrawerOpen}
+            isMobile={isMobile}
           />
         )}
       </Suspense>

@@ -7,28 +7,38 @@ interface TechnologyInspectorProps {
   minute: number | null;
   onClose: () => void;
   onSelectHour: (hour: number) => void;
+  isCrownOpen?: boolean;
+  isMobile?: boolean;
 }
 
 export const TechnologyInspector: React.FC<TechnologyInspectorProps> = ({
   minute,
   onClose,
   onSelectHour,
+  isCrownOpen = false,
+  isMobile = false,
 }) => {
   if (minute === null) return null;
 
   const marker = BEZEL_MARKERS.find((b) => b.minute === minute) || BEZEL_MARKERS[0];
+  const maxHeight = isCrownOpen
+    ? isMobile
+      ? 'calc(100vh - 212px)'
+      : 'calc(100vh - 172px)'
+    : '72vh';
 
   return (
     <div
       className="glass-panel"
       style={{
         position: 'fixed',
-        bottom: '1.25rem',
-        left: '50%',
-        transform: 'translateX(-50%)',
+        bottom: isCrownOpen ? (isMobile ? '132px' : '92px') : isMobile ? '1.25rem' : '1.5rem',
+        left: isMobile ? '50%' : 'auto',
+        right: isMobile ? 'auto' : '1.5rem',
+        transform: isMobile ? 'translateX(-50%)' : 'none',
         maxWidth: '400px',
         width: 'calc(100vw - 1.5rem)',
-        maxHeight: '72vh',
+        maxHeight,
         overflowY: 'auto',
         zIndex: 45,
         borderRadius: '12px',
@@ -36,7 +46,7 @@ export const TechnologyInspector: React.FC<TechnologyInspectorProps> = ({
         border: '1px solid rgba(56, 189, 248, 0.35)',
         boxShadow: '0 16px 36px -8px rgba(0, 0, 0, 0.8), 0 0 20px rgba(56, 189, 248, 0.15)',
         boxSizing: 'border-box',
-        animation: 'techFadeInUp 0.25s ease-out forwards',
+        animation: isMobile ? 'techFadeInUpMobile 0.25s ease-out forwards' : 'techFadeInUpDesktop 0.25s ease-out forwards',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.65rem', marginBottom: '0.55rem' }}>
@@ -71,6 +81,7 @@ export const TechnologyInspector: React.FC<TechnologyInspectorProps> = ({
             flexShrink: 0,
           }}
           title="Close"
+          aria-label="Close"
         >
           <X size={15} />
         </button>
@@ -125,7 +136,7 @@ export const TechnologyInspector: React.FC<TechnologyInspectorProps> = ({
       </div>
 
       <style>{`
-        @keyframes techFadeInUp {
+        @keyframes techFadeInUpMobile {
           from {
             opacity: 0;
             transform: translate(-50%, 15px);
@@ -133,6 +144,16 @@ export const TechnologyInspector: React.FC<TechnologyInspectorProps> = ({
           to {
             opacity: 1;
             transform: translate(-50%, 0);
+          }
+        }
+        @keyframes techFadeInUpDesktop {
+          from {
+            opacity: 0;
+            transform: translateY(15px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
           }
         }
       `}</style>

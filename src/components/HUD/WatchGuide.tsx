@@ -213,6 +213,7 @@ export const WatchGuide: React.FC<WatchGuideProps> = ({
                 className="steel-button"
                 style={{ padding: '0.45rem', borderRadius: '50%', width: '38px', height: '38px', minWidth: '38px', minHeight: '38px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 title="Close guide"
+                aria-label="Close guide"
               >
                 <X size={18} />
               </button>

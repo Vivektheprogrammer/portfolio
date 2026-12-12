@@ -45,6 +45,10 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       if (isDrawerOpen) {
         targetPos.current.set(1.5, 0, 6.6);
         targetLookAt.current.set(1.5, 0, 0);
+      } else if (isTechOpen) {
+        // Shift camera right so the watch sits on the left, completely clear of the right-side TechnologyInspector
+        targetPos.current.set(1.2, 0, 6.6);
+        targetLookAt.current.set(1.2, 0, 0);
       } else {
         targetPos.current.set(0, 0, 6.4);
         targetLookAt.current.set(0, 0, 0);

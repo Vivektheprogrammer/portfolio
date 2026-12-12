@@ -416,6 +416,7 @@ export const CaliberTerminal: React.FC<CaliberTerminalProps> = ({
               className="steel-button"
               style={{ padding: '0.25rem 0.45rem', fontSize: '0.7rem' }}
               title={isMaximized ? 'Restore' : 'Maximize'}
+              aria-label={isMaximized ? 'Restore' : 'Maximize'}
             >
               {isMaximized ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
             </button>
@@ -424,6 +425,7 @@ export const CaliberTerminal: React.FC<CaliberTerminalProps> = ({
               className="steel-button"
               style={{ padding: '0.25rem 0.45rem', fontSize: '0.7rem', color: '#f87171' }}
               title="Close Terminal"
+              aria-label="Close Terminal"
             >
               <X size={13} />
             </button>

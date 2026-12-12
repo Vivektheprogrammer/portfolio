@@ -114,6 +114,7 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
               flexShrink: 0,
             }}
             title="Previous Hour"
+            aria-label="Previous Hour"
           >
             <ChevronLeft size={15} />
           </button>
@@ -147,6 +148,7 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
               flexShrink: 0,
             }}
             title="Next Hour"
+            aria-label="Next Hour"
           >
             <ChevronRight size={15} />
           </button>
@@ -175,6 +177,7 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
               flexShrink: 0,
             }}
             title="Close"
+            aria-label="Close"
           >
             <X size={13} />
           </button>
@@ -318,6 +321,7 @@ export const CrownSettingBar: React.FC<CrownSettingBarProps> = ({
                 flexShrink: 0,
               }}
               title="Close"
+              aria-label="Close"
             >
               <X size={13} />
             </button>

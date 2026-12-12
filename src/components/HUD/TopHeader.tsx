@@ -1,15 +1,19 @@
 import React from 'react';
-import { Watch } from 'lucide-react';
+import { Watch, Volume2, VolumeX } from 'lucide-react';
 import { horologyAudio } from '../../audio/soundEffects';
 
 interface TopHeaderProps {
   onSelectHour: (hour: number) => void;
   onOpenGuide: () => void;
+  isMuted: boolean;
+  onToggleMute: () => void;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
   onSelectHour,
   onOpenGuide,
+  isMuted,
+  onToggleMute,
 }) => {
 
   return (
@@ -73,8 +77,26 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </div>
       </button>
 
-      {/* Right Header Horological Controls - Clean Minimalist GUIDE only */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+      {/* Right Header Horological Controls - Mute & GUIDE */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+        {/* Sound Mute / Unmute Toggle */}
+        <button
+          onClick={onToggleMute}
+          className={`steel-button header-btn ${!isMuted ? 'active' : ''}`}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.4rem 0.6rem',
+            fontSize: '0.74rem',
+            borderRadius: '7px',
+          }}
+          title={isMuted ? 'Unmute sound (M)' : 'Mute sound (M)'}
+          aria-label={isMuted ? 'Unmute sound' : 'Mute sound'}
+        >
+          {isMuted ? <VolumeX size={15} color="#94a3b8" /> : <Volume2 size={15} color="#38bdf8" />}
+        </button>
+
         {/* Watch Guide Modal Trigger */}
         <button
           onClick={() => {
