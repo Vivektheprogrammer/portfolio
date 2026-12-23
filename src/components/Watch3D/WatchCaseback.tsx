@@ -6,6 +6,8 @@ import { beatAt } from './escapement';
 import { horologyAudio } from '../../audio/soundEffects';
 
 interface WatchCasebackProps {
+  /** Building begins once the front is on screen, so it never delays it. */
+  start: boolean;
   onReady: () => void;
   onOpenPoetByte?: () => void;
   onFlipToDial?: () => void;
@@ -52,7 +54,7 @@ const WatchCaseback: React.FC<WatchCasebackProps> = (props) => {
 
   useEffect(() => {
     let alive = true;
-    if (scene.environment) {
+    if (props.start && scene.environment) {
       buildCaliber(gl, scene.environment)
         .then((built) => {
           if (alive) setCaliber(built);
@@ -68,7 +70,7 @@ const WatchCaseback: React.FC<WatchCasebackProps> = (props) => {
     return () => {
       alive = false;
     };
-  }, [gl, scene]);
+  }, [gl, scene, props.start]);
 
   return (
     <>

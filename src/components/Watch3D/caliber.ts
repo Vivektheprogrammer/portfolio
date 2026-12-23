@@ -14,7 +14,7 @@ export const MOVEMENT_RADIUS = 1.4;
 /** Hands the thread back regularly so building the movement never freezes the page. */
 let sliceStart = 0;
 const breathe = async () => {
-  if (performance.now() - sliceStart < 24) return;
+  if (performance.now() - sliceStart < 10) return;
   // A message is delivered without the delay browsers add to repeated timeouts
   await new Promise<void>((resolve) => {
     const { port1, port2 } = new MessageChannel();

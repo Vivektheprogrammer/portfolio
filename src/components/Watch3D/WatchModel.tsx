@@ -14,6 +14,8 @@ import WatchCaseback from './WatchCaseback';
 import { WatchFinish } from './materials';
 
 interface WatchModelProps {
+  isFrontShown: boolean;
+  isCaliberReady: boolean;
   onCaliberReady: () => void;
   selectedHour: number;
   onSelectHour: (hour: number) => void;
@@ -41,7 +43,7 @@ export const WatchModel: React.FC<WatchModelProps> = ({
   onSelectMinute,
   isRealTime,
   onToggleRealTime,
-  isCasebackView,
+  isCasebackView: wantsCaseback,
   onFlipToCaseback,
   onOpenPoetByte,
   isExploded = false,
@@ -52,8 +54,12 @@ export const WatchModel: React.FC<WatchModelProps> = ({
   finish = 'steel',
   onChangeFinish = () => {},
   onCycleFinish = () => {},
+  isFrontShown,
+  isCaliberReady,
   onCaliberReady,
 }) => {
+  // An early flip waits until there is a finished back to turn to
+  const isCasebackView = wantsCaseback && isCaliberReady;
   const groupRef = useRef<THREE.Group>(null);
   const crystalGroupRef = useRef<THREE.Group>(null);
   const bezelGroupRef = useRef<THREE.Group>(null);
@@ -329,6 +335,7 @@ export const WatchModel: React.FC<WatchModelProps> = ({
       {/* 6. CASEBACK & CALIBER MOVEMENT */}
       <group ref={casebackGroupRef}>
         <WatchCaseback
+          start={isFrontShown}
           onReady={onCaliberReady}
           onOpenPoetByte={onOpenPoetByte}
           onFlipToDial={onFlipToCaseback}

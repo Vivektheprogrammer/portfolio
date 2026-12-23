@@ -48,9 +48,8 @@ const Studio: React.FC = () => {
 
 const LONGEST_WAIT = 12000;
 
-/** Shows the watch in one go, once every part, shader and engraving is ready. */
-const Reveal: React.FC<{ caliberReady: boolean; onReady: () => void; scale: number; children: React.ReactNode }> = ({
-  caliberReady,
+/** Shows the complete front in one go, once its parts, shaders and lettering are ready. */
+const Reveal: React.FC<{ onReady: () => void; scale: number; children: React.ReactNode }> = ({
   onReady,
   scale,
   children,
@@ -58,7 +57,7 @@ const Reveal: React.FC<{ caliberReady: boolean; onReady: () => void; scale: numb
   const { gl, scene, camera } = useThree();
   const [frontReady, setFrontReady] = useState(false);
   const [waitedEnough, setWaitedEnough] = useState(false);
-  const show = (frontReady && caliberReady) || waitedEnough;
+  const show = frontReady || waitedEnough;
 
   useEffect(() => {
     let alive = true;
@@ -191,7 +190,7 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
 
         <Studio />
         <Suspense fallback={null}>
-          <Reveal scale={isMobile ? 0.44 : 0.52} caliberReady={isCaliberReady} onReady={() => setIsShown(true)}>
+          <Reveal scale={isMobile ? 0.44 : 0.52} onReady={() => setIsShown(true)}>
             <WatchModel
               selectedHour={selectedHour}
               onSelectHour={onSelectHour}
@@ -210,11 +209,14 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
               finish={finish}
               onChangeFinish={onChangeFinish}
               onCycleFinish={onCycleFinish}
+              isFrontShown={isShown}
+              isCaliberReady={isCaliberReady}
               onCaliberReady={() => setIsCaliberReady(true)}
             />
           </Reveal>
 
           <CameraRig
+            canOrbitBehind={isCaliberReady}
             selectedHour={selectedHour}
             isCasebackView={isCasebackView}
             isDrawerOpen={isDrawerOpen}

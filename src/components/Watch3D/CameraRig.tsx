@@ -5,6 +5,7 @@ import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 
 interface CameraRigProps {
+  canOrbitBehind: boolean;
   selectedHour: number;
   isCasebackView: boolean;
   isDrawerOpen: boolean;
@@ -23,6 +24,7 @@ export const restingPosition = (isMobile: boolean, isDrawerOpen: boolean, isTech
 };
 
 export const CameraRig: React.FC<CameraRigProps> = ({
+  canOrbitBehind,
   selectedHour,
   isCasebackView,
   isDrawerOpen,
@@ -78,6 +80,9 @@ export const CameraRig: React.FC<CameraRigProps> = ({
       enableRotate={crownPosition === 0}
       minDistance={3.0}
       maxDistance={12.0}
+      // Dragging round the back is held until the movement is ready
+      minAzimuthAngle={canOrbitBehind ? -Infinity : -1.3}
+      maxAzimuthAngle={canOrbitBehind ? Infinity : 1.3}
       minPolarAngle={0.05}
       maxPolarAngle={Math.PI - 0.05}
       dampingFactor={0.07}
