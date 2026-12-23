@@ -232,7 +232,8 @@ async function createCaliberGeometry() {
 const canvasOf = (size: number) => {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  return { canvas, ctx: canvas.getContext('2d')! };
+  // Painted in memory: a graphics-card canvas this size stalls the whole page when it is uploaded
+  return { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true })! };
 };
 
 const asTexture = (canvas: HTMLCanvasElement, color = false) => {
@@ -373,70 +374,84 @@ const drawEngraving = (ctx: CanvasRenderingContext2D, color: string) => {
 
 const engravingFonts = () => fontsLoaded(['900 42px Outfit', '800 34px Outfit']);
 
-const engravedRing = () => {
-  const color = canvasOf(2048);
-  const bump = canvasOf(2048);
-  [color, bump].forEach(({ ctx }) => ctx.scale(2, 2));
+/** Turned finish: fine concentric lines of uneven strength. */
+const turnedSteel = () =>
+  pixelTexture(1024, (x, y) => {
+    const line = Math.floor((Math.hypot(x, y) * 512) / 0.8);
+    const v = Math.abs(Math.sin(line * 12.9898) * 43758.5453) % 1;
+    const tone = v > 0.5 ? 1 : 0.17;
+    const strength = v > 0.5 ? (v - 0.5) * 0.3 : v * 0.24;
+    const mix = (base: number) => base + (tone - base) * strength;
+    return [mix(0.788), mix(0.8), mix(0.816)];
+  });
 
-  color.ctx.fillStyle = '#c9ccd0';
-  color.ctx.fillRect(0, 0, 1024, 1024);
-  bump.ctx.fillStyle = '#fff';
-  bump.ctx.fillRect(0, 0, 1024, 1024);
-  // Turned finish: fine concentric lines of uneven strength
-  for (let r = 330; r < 512; r += 0.8) {
-    const v = Math.abs(Math.sin(r * 12.9898) * 43758.5453) % 1;
-    color.ctx.strokeStyle = v > 0.5 ? `rgba(255,255,255,${(v - 0.5) * 0.3})` : `rgba(40,45,52,${v * 0.24})`;
-    color.ctx.lineWidth = 0.7;
-    color.ctx.beginPath();
-    color.ctx.arc(512, 512, r, 0, TAU);
-    color.ctx.stroke();
-  }
+const engravedRing = async () => {
+  const steel = await turnedSteel();
+  const color = canvasOf(2048);
+  color.ctx.scale(2, 2);
+  color.ctx.drawImage(steel.image, 0, 0, 1024, 1024);
   drawEngraving(color.ctx, '#14171c');
-  bump.ctx.filter = 'blur(1.5px)';
-  drawEngraving(bump.ctx, '#000');
+  await breathe();
+
+  // Lettering is drawn small and enlarged to soften its edges. A canvas blur filter would
+  // run over the whole image once per letter and freeze the screen for seconds.
+  const small = canvasOf(512);
+  small.ctx.fillStyle = '#fff';
+  small.ctx.fillRect(0, 0, 512, 512);
+  small.ctx.scale(0.5, 0.5);
+  drawEngraving(small.ctx, '#000');
+  const bump = canvasOf(1024);
+  bump.ctx.drawImage(small.canvas, 0, 0, 1024, 1024);
   return { map: asTexture(color.canvas, true), bumpMap: asTexture(bump.canvas) };
 };
 
 // ── Materials ───────────────────────────────────────────────────────────────
 
-async function createCaliberMaterials(envMap: THREE.Texture) {
-  const metal = (color: string, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
-    new THREE.MeshStandardMaterial({ color, metalness: 1, roughness, envMap, ...extra });
+const blank = (color = false) => asTexture(canvasOf(1).canvas, color);
 
-  const grain = await circularGrain();
-  const perlage = await perlageNormals();
-  const bridgeStripes = await genevaNormals(15, 28);
-  const rotorStripes = await genevaNormals(13, 0);
-  await breathe();
-  const plate = mainplateColor();
-  await engravingFonts();
-  const engraving = engravedRing();
-  await breathe();
+/**
+ * Materials start with blank textures, so their shaders can compile together with the
+ * front's before anything is shown. Compiling them later would freeze the screen.
+ */
+export function createCaliberMaterials() {
+  const metal = (color: string, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
+    new THREE.MeshStandardMaterial({ color, metalness: 1, roughness, ...extra });
+
+  const textures = {
+    grain: blank(),
+    perlage: blank(),
+    bridgeStripes: blank(),
+    rotorStripes: blank(),
+    plate: blank(true),
+    shadow: blank(true),
+    engraving: blank(true),
+    engravingBump: blank(),
+  };
   const brushed = (color: string, roughness: number, extra: THREE.MeshPhysicalMaterialParameters = {}) =>
     new THREE.MeshPhysicalMaterial({
       color,
       metalness: 1,
       roughness,
-      envMap,
       anisotropy: 0.85,
-      anisotropyMap: grain,
+      anisotropyMap: textures.grain,
       ...extra,
     });
 
-  const { material: hairspring, twist: springTwist } = createHairspringMaterial(envMap);
+  const { material: hairspring, twist: springTwist } = createHairspringMaterial();
 
   return {
+    textures,
     springTwist,
-    ring: brushed('#ffffff', 0.36, { ...engraving, bumpScale: 2.5 }),
+    ring: brushed('#ffffff', 0.36, { map: textures.engraving, bumpMap: textures.engravingBump, bumpScale: 2.5 }),
     polished: metal('#e8eaed', 0.09, { side: THREE.DoubleSide }),
     recess: metal('#4a4f57', 0.5),
     flange: metal('#83888f', 0.38, { side: THREE.DoubleSide }),
     mainplate: metal('#ffffff', 0.34, {
-      map: plate,
-      normalMap: perlage,
+      map: textures.plate,
+      normalMap: textures.perlage,
     }),
-    bridge: metal('#a9adb3', 0.27, { normalMap: bridgeStripes }),
-    rotor: metal('#f4f1ea', 0.25, { normalMap: rotorStripes }),
+    bridge: metal('#a9adb3', 0.27, { normalMap: textures.bridgeStripes }),
+    rotor: metal('#f4f1ea', 0.25, { normalMap: textures.rotorStripes }),
     steelWheel: brushed('#c4c8ce', 0.3),
     goldRim: brushed('#e3b768', 0.3),
     goldPolished: metal('#f0c878', 0.12),
@@ -452,35 +467,47 @@ async function createCaliberMaterials(envMap: THREE.Texture) {
       roughness: 0.12,
       clearcoat: 1,
       clearcoatRoughness: 0.03,
-      envMap,
     }),
-    rotorShadow: new THREE.MeshBasicMaterial({ map: rotorShadow(), transparent: true, depthWrite: false }),
+    rotorShadow: new THREE.MeshBasicMaterial({ map: textures.shadow, transparent: true, depthWrite: false }),
     crystal: metal('#dfe9ff', 0.02, { transparent: true, opacity: 0.07, depthWrite: false }),
   };
 }
 
 type Resolved<T extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<T>>;
-export type CaliberMaterials = Resolved<typeof createCaliberMaterials>;
+export type CaliberMaterials = ReturnType<typeof createCaliberMaterials>;
 export type CaliberGeometry = Resolved<typeof createCaliberGeometry>;
 export interface Caliber {
   g: CaliberGeometry;
   m: CaliberMaterials;
 }
 
-/** Build the whole movement in the background, including the texture uploads. */
-export async function buildCaliber(gl: THREE.WebGLRenderer, envMap: THREE.Texture): Promise<Caliber> {
-  const g = await createCaliberGeometry();
-  const m = await createCaliberMaterials(envMap);
-  const uploads = new Set<THREE.Texture>();
-  Object.values(m).forEach((material) => {
-    if (!(material instanceof THREE.Material)) return;
-    Object.values(material).forEach((v) => {
-      if (v instanceof THREE.CanvasTexture) uploads.add(v);
-    });
-  });
-  for (const texture of uploads) {
+/** Paint the real finishing into the blank textures and upload them one at a time. */
+async function paintTextures(gl: THREE.WebGLRenderer, textures: CaliberMaterials['textures']) {
+  const fill = async (slot: THREE.Texture, painted: THREE.Texture) => {
+    slot.image = painted.image;
+    slot.needsUpdate = true;
     await breathe();
-    gl.initTexture(texture);
-  }
-  return { g, m };
+    gl.initTexture(slot);
+    await breathe();
+  };
+  await fill(textures.grain, await circularGrain());
+  await fill(textures.perlage, await perlageNormals());
+  await fill(textures.bridgeStripes, await genevaNormals(15, 28));
+  await fill(textures.rotorStripes, await genevaNormals(13, 0));
+  await fill(textures.plate, mainplateColor());
+  await fill(textures.shadow, rotorShadow());
+  await engravingFonts();
+  const { map, bumpMap } = await engravedRing();
+  await fill(textures.engraving, map);
+  await fill(textures.engravingBump, bumpMap);
+}
+
+/** Build the parts in the background and finish the prepared materials. */
+export async function buildCaliber(gl: THREE.WebGLRenderer, envMap: THREE.Texture, m: CaliberMaterials): Promise<CaliberGeometry> {
+  const g = await createCaliberGeometry();
+  await paintTextures(gl, m.textures);
+  Object.values(m).forEach((material) => {
+    if (material instanceof THREE.MeshStandardMaterial) material.envMap = envMap;
+  });
+  return g;
 }

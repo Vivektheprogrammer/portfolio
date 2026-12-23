@@ -51,10 +51,10 @@ export function escapementGeometry() {
   return cached;
 }
 
-export function createHairspringMaterial(envMap: THREE.Texture | null = null) {
+export function createHairspringMaterial() {
   // Hairspring: inner coil turns with the balance while the outer end stays pinned
   const twist = { value: 0 };
-  const material = new THREE.MeshStandardMaterial({ color: '#2f62c9', metalness: 1, roughness: 0.25, envMap });
+  const material = new THREE.MeshStandardMaterial({ color: '#2f62c9', metalness: 1, roughness: 0.25 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTwist = twist;
     shader.vertexShader = 'uniform float uTwist;\n' + shader.vertexShader.replace(

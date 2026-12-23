@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Caliber, LAYOUT, buildCaliber } from './caliber';
+import { Caliber, CaliberGeometry, LAYOUT, buildCaliber, createCaliberMaterials } from './caliber';
 import { beatAt } from './escapement';
 import { horologyAudio } from '../../audio/soundEffects';
 
@@ -49,15 +49,16 @@ const Jewel: React.FC<Parts & { at: [number, number, number]; r: number }> = ({ 
 const WatchCaseback: React.FC<WatchCasebackProps> = (props) => {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const [caliber, setCaliber] = useState<Caliber | null>(null);
+  const [geometry, setGeometry] = useState<CaliberGeometry | null>(null);
+  const materials = useMemo(() => createCaliberMaterials(), []);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
     if (props.start && scene.environment) {
-      buildCaliber(gl, scene.environment)
+      buildCaliber(gl, scene.environment, materials)
         .then((built) => {
-          if (alive) setCaliber(built);
+          if (alive) setGeometry(built);
         })
         .catch((error) => {
           // A plain steel back is better than no watch at all
@@ -80,7 +81,18 @@ const WatchCaseback: React.FC<WatchCasebackProps> = (props) => {
           <meshStandardMaterial color="#b9bec5" metalness={1} roughness={0.35} />
         </mesh>
       )}
-      {caliber && <Movement {...props} {...caliber} />}
+      {/* Never drawn: puts these materials in the scene for the first shader compile */}
+      <group visible={false}>
+        {Object.values(materials).map(
+          (material, i) =>
+            material instanceof THREE.Material && (
+              <mesh key={i} material={material} raycast={() => null}>
+                <planeGeometry args={[0.01, 0.01]} />
+              </mesh>
+            )
+        )}
+      </group>
+      {geometry && <Movement {...props} g={geometry} m={materials} />}
     </>
   );
 };
@@ -107,7 +119,7 @@ const Movement: React.FC<WatchCasebackProps & Parts> = ({ onFlipToDial, onReady,
 
   const parts = { g, m };
 
-  // Compile shaders off the main thread before the first frame that needs them
+  // The shaders are normally compiled already; this only confirms it
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
