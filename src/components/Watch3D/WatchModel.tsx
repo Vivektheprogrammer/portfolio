@@ -9,11 +9,12 @@ import { WatchBezel } from './WatchBezel';
 import { WatchCrown } from './WatchCrown';
 import { WatchCrystal } from './WatchCrystal';
 import { WatchBracelet } from './WatchBracelet';
-import { WatchCaseback } from './WatchCaseback';
+import WatchCaseback from './WatchCaseback';
 
 import { WatchFinish } from './materials';
 
 interface WatchModelProps {
+  onCaliberReady: () => void;
   selectedHour: number;
   onSelectHour: (hour: number) => void;
   selectedMinute: number | null;
@@ -51,6 +52,7 @@ export const WatchModel: React.FC<WatchModelProps> = ({
   finish = 'steel',
   onChangeFinish = () => {},
   onCycleFinish = () => {},
+  onCaliberReady,
 }) => {
   const groupRef = useRef<THREE.Group>(null);
   const crystalGroupRef = useRef<THREE.Group>(null);
@@ -183,6 +185,7 @@ export const WatchModel: React.FC<WatchModelProps> = ({
       {/* Matrix mode pulsing neon light — glows from inside the watch */}
       <pointLight
         ref={matrixLightRef}
+        visible={isMatrixMode} // An extra light, even at zero, would force every shader to recompile
         position={[0, 0, 1]}
         color="#00ff88"
         intensity={0}
@@ -326,6 +329,7 @@ export const WatchModel: React.FC<WatchModelProps> = ({
       {/* 6. CASEBACK & CALIBER MOVEMENT */}
       <group ref={casebackGroupRef}>
         <WatchCaseback
+          onReady={onCaliberReady}
           onOpenPoetByte={onOpenPoetByte}
           onFlipToDial={onFlipToCaseback}
         />

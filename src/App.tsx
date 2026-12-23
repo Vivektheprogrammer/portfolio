@@ -4,12 +4,12 @@ import { Analytics } from '@vercel/analytics/react';
 import { TopHeader } from './components/HUD/TopHeader';
 import { SectionDossier } from './components/HUD/SectionDossier';
 
-import { WatchFinish } from './components/Watch3D/materials';
+import type { WatchFinish } from './components/Watch3D/materials';
 import { horologyAudio } from './audio/soundEffects';
 
-const WatchScene = lazy(() =>
-  import('./components/Watch3D/WatchScene').then((m) => ({ default: m.WatchScene }))
-);
+// Requested immediately rather than on first render, so it downloads alongside React
+const watchScene = import('./components/Watch3D/WatchScene');
+const WatchScene = lazy(() => watchScene.then((m) => ({ default: m.WatchScene })));
 const TechnologyInspector = lazy(() =>
   import('./components/HUD/TechnologyInspector').then((m) => ({ default: m.TechnologyInspector }))
 );
@@ -26,13 +26,21 @@ const WebGLFallback = lazy(() =>
   import('./components/Fallback/WebGLFallback').then((m) => ({ default: m.WebGLFallback }))
 );
 
+// Mobile devices (even when 'Desktop site' is turned on in browser) use bottom sheet
+// Actual desktops/laptops (wide screen with mouse) use side drawer
+const detectMobile = (): boolean => {
+  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  return isMobileUA || (isTouchDevice && window.innerWidth < 1024) || window.innerWidth < 900;
+};
+
 export const App: React.FC = () => {
   const [selectedHour, setSelectedHour] = useState<number>(12);
   const [selectedMinute, setSelectedMinute] = useState<number | null>(null);
   const [isRealTime, setIsRealTime] = useState<boolean>(true);
   const [isCasebackView, setIsCasebackView] = useState<boolean>(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(true);
-  const [isMobile, setIsMobile] = useState<boolean>(false);
+  const [isMobile, setIsMobile] = useState<boolean>(detectMobile);
   const [isWebGLSupported, setIsWebGLSupported] = useState<boolean>(true);
   const [showDesktopTip, setShowDesktopTip] = useState<boolean>(true);
 
@@ -71,16 +79,7 @@ export const App: React.FC = () => {
 
   // Check viewport and WebGL availability
   useEffect(() => {
-    const checkMobile = () => {
-      const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-      const isMobileUA = typeof navigator !== 'undefined' && /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-      const isNarrow = window.innerWidth < 1024;
-
-      // Mobile devices (even when 'Desktop site' is turned on in browser) use bottom sheet
-      // Actual desktops/laptops (wide screen with mouse) use side drawer
-      const isMobileMode = isMobileUA || (isTouchDevice && isNarrow) || window.innerWidth < 900;
-      setIsMobile(isMobileMode);
-    };
+    const checkMobile = () => setIsMobile(detectMobile());
     checkMobile();
     window.addEventListener('resize', checkMobile);
 

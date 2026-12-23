@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { handsGeometry } from './front';
 
 interface WatchHandsProps {
   selectedHour: number;
@@ -20,6 +21,10 @@ export const WatchHands: React.FC<WatchHandsProps> = ({
   const hourHandRef = useRef<THREE.Group>(null);
   const minuteHandRef = useRef<THREE.Group>(null);
   const secondHandRef = useRef<THREE.Group>(null);
+  const hourShadowRef = useRef<THREE.Mesh>(null);
+  const minuteShadowRef = useRef<THREE.Mesh>(null);
+  const secondShadowRef = useRef<THREE.Mesh>(null);
+  const started = useRef(false);
   const turboAccumulator = useRef<number>(0);
 
   useFrame((_, delta) => {
@@ -57,7 +62,9 @@ export const WatchHands: React.FC<WatchHandsProps> = ({
       targetMinuteAngle = -(liveMinutes / 60) * Math.PI * 2;
     }
 
-    const lerpFactor = Math.min(delta * 9, 0.38);
+    // Start on the correct time rather than sweeping there from 12
+    const lerpFactor = started.current ? Math.min(delta * 9, 0.38) : 1;
+    started.current = true;
 
     if (hourHandRef.current) {
       let currentZ = hourHandRef.current.rotation.z;
@@ -76,86 +83,61 @@ export const WatchHands: React.FC<WatchHandsProps> = ({
     }
   });
 
+  useFrame(() => {
+    if (hourShadowRef.current && hourHandRef.current) hourShadowRef.current.rotation.z = hourHandRef.current.rotation.z;
+    if (minuteShadowRef.current && minuteHandRef.current) minuteShadowRef.current.rotation.z = minuteHandRef.current.rotation.z;
+    if (secondShadowRef.current && secondHandRef.current) secondShadowRef.current.rotation.z = secondHandRef.current.rotation.z;
+  });
+
+  const g = handsGeometry();
+
   return (
-    <group position={[0, 0, 0.16]}>
-      {/* Center Pin / Cannon Pinion Cap */}
-      <mesh position={[0, 0, 0.045]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.07, 0.07, 0.05, 32]} />
-        <meshStandardMaterial color="#f8fafc" metalness={0.95} roughness={0.15} />
-      </mesh>
+    <group position={[0, 0, 0.145]}>
+      {/* Soft shadows fall on the dial, always away from the light */}
+      <group position={[0.022, -0.032, -0.02]}>
+        {([
+          [hourShadowRef, g.hour.body],
+          [minuteShadowRef, g.minute.body],
+          [secondShadowRef, g.second],
+        ] as const).map(([ref, geometry], i) => (
+          <mesh key={i} ref={ref} geometry={geometry} scale={[1, 1, 0.01]} position={[0, 0, i * 0.0006]}>
+            <meshBasicMaterial color="#021322" transparent opacity={0.32} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
 
-      {/* Central jewel / inner cap */}
-      <mesh position={[0, 0, 0.072]}>
-        <sphereGeometry args={[0.032, 16, 16]} />
-        <meshStandardMaterial color="#38bdf8" metalness={0.9} roughness={0.1} />
-      </mesh>
-
-      {/* HOUR HAND */}
-      <group ref={hourHandRef} position={[0, 0, 0.015]}>
-        {/* Main Obelisk Body */}
-        <mesh castShadow position={[0, 0.44, 0]}>
-          <boxGeometry args={[0.09, 0.88, 0.016]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.2} />
+      <group ref={hourHandRef} position={[0, 0, 0.012]}>
+        <mesh geometry={g.hour.body}>
+          <meshStandardMaterial color="#e8edf3" metalness={1} roughness={0.14} />
         </mesh>
-
-        {/* Luminous Inlay Channel */}
-        <mesh position={[0, 0.48, 0.009]}>
-          <boxGeometry args={[0.045, 0.62, 0.005]} />
+        <mesh geometry={g.hour.lume}>
           <meshBasicMaterial color="#ffffff" />
-        </mesh>
-
-        {/* Arrow Pointed Tip */}
-        <mesh position={[0, 0.92, 0]} rotation={[0, 0, Math.PI / 4]}>
-          <boxGeometry args={[0.065, 0.065, 0.016]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.2} />
         </mesh>
       </group>
 
-      {/* MINUTE HAND */}
-      <group ref={minuteHandRef} position={[0, 0, 0.028]}>
-        {/* Main Obelisk Body (Longer & Sleeker) */}
-        <mesh castShadow position={[0, 0.65, 0]}>
-          <boxGeometry args={[0.075, 1.3, 0.014]} />
-          <meshStandardMaterial color="#f1f5f9" metalness={0.95} roughness={0.18} />
+      <group ref={minuteHandRef} position={[0, 0, 0.042]}>
+        <mesh geometry={g.minute.body}>
+          <meshStandardMaterial color="#f1f5f9" metalness={1} roughness={0.12} />
         </mesh>
-
-        {/* Luminous Inlay Channel */}
-        <mesh position={[0, 0.72, 0.008]}>
-          <boxGeometry args={[0.038, 0.98, 0.005]} />
+        <mesh geometry={g.minute.lume}>
           <meshBasicMaterial color="#ffffff" />
-        </mesh>
-
-        {/* Arrow Pointed Tip */}
-        <mesh position={[0, 1.34, 0]} rotation={[0, 0, Math.PI / 4]}>
-          <boxGeometry args={[0.054, 0.054, 0.014]} />
-          <meshStandardMaterial color="#f1f5f9" metalness={0.95} roughness={0.18} />
         </mesh>
       </group>
 
-      {/* SECOND HAND (Slender needle with vibrant cyan/silver counterbalance) */}
-      <group ref={secondHandRef} position={[0, 0, 0.042]}>
-        {/* Needle Shaft */}
-        <mesh position={[0, 0.68, 0]}>
-          <boxGeometry args={[0.016, 1.45, 0.008]} />
-          <meshBasicMaterial color="#e0f2fe" />
+      {/* Slender seconds hand with an open counterweight */}
+      <group ref={secondHandRef} position={[0, 0, 0.07]}>
+        <mesh geometry={g.second}>
+          <meshStandardMaterial color="#e0f2fe" metalness={0.6} roughness={0.2} emissive="#38bdf8" emissiveIntensity={0.35} />
         </mesh>
+      </group>
 
-        {/* Needle Tip Arrow */}
-        <mesh position={[0, 1.42, 0]} rotation={[0, 0, Math.PI / 4]}>
-          <boxGeometry args={[0.04, 0.04, 0.009]} />
-          <meshBasicMaterial color="#38bdf8" />
+      {/* Stepped cap set with a sapphire */}
+      <group position={[0, 0, 0.064]}>
+        <mesh geometry={g.cap}>
+          <meshStandardMaterial color="#f8fafc" metalness={1} roughness={0.1} side={THREE.DoubleSide} />
         </mesh>
-
-        {/* Counterbalance Tail */}
-        <mesh position={[0, -0.32, 0]}>
-          <boxGeometry args={[0.024, 0.38, 0.008]} />
-          <meshBasicMaterial color="#94a3b8" />
-        </mesh>
-
-        {/* Circular Counterweight Balance */}
-        <mesh position={[0, -0.22, 0]}>
-          <circleGeometry args={[0.048, 16]} />
-          <meshBasicMaterial color="#38bdf8" />
+        <mesh geometry={g.jewel} position={[0, 0, 0.044]}>
+          <meshPhysicalMaterial color="#1668d6" emissive="#0a3f9c" emissiveIntensity={0.5} metalness={0} roughness={0.08} clearcoat={1} clearcoatRoughness={0.03} />
         </mesh>
       </group>
     </group>

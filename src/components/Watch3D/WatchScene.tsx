@@ -1,10 +1,11 @@
-import React, { Suspense } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { ContactShadows, Loader } from '@react-three/drei';
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { WatchModel } from './WatchModel';
-import { CameraRig } from './CameraRig';
+import { CameraRig, restingPosition } from './CameraRig';
+import { createStudioEnvironment } from './studio';
 
-import { WatchFinish } from './materials';
+import { WatchFinish, fontsLoaded } from './materials';
 
 interface WatchSceneProps {
   selectedHour: number;
@@ -29,6 +30,63 @@ interface WatchSceneProps {
   onCycleFinish?: () => void;
 }
 
+/** Softbox reflections for every metal surface. */
+const Studio: React.FC = () => {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  useLayoutEffect(() => {
+    const env = createStudioEnvironment(gl);
+    scene.environment = env.texture;
+    scene.environmentIntensity = 0.75;
+    return () => {
+      scene.environment = null;
+      env.dispose();
+    };
+  }, [gl, scene]);
+  return null;
+};
+
+const LONGEST_WAIT = 12000;
+
+/** Shows the watch in one go, once every part, shader and engraving is ready. */
+const Reveal: React.FC<{ caliberReady: boolean; onReady: () => void; scale: number; children: React.ReactNode }> = ({
+  caliberReady,
+  onReady,
+  scale,
+  children,
+}) => {
+  const { gl, scene, camera } = useThree();
+  const [frontReady, setFrontReady] = useState(false);
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  const show = (frontReady && caliberReady) || waitedEnough;
+
+  useEffect(() => {
+    let alive = true;
+    const timer = setTimeout(() => setWaitedEnough(true), LONGEST_WAIT);
+    Promise.all([gl.compileAsync(scene, camera), fontsLoaded(['900 54px Cinzel', 'bold 52px Outfit'])]).then(() => {
+      if (alive) setFrontReady(true);
+    });
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, []);
+
+  // Fade in only after a complete frame has been drawn
+  const reported = useRef(false);
+  useFrame(() => {
+    if (!show || reported.current) return;
+    reported.current = true;
+    requestAnimationFrame(onReady);
+  });
+
+  return (
+    <group scale={scale} visible={show}>
+      {children}
+    </group>
+  );
+};
+
 export const WatchScene: React.FC<WatchSceneProps> = ({
   selectedHour,
   onSelectHour,
@@ -51,10 +109,23 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
   onChangeFinish = () => {},
   onCycleFinish = () => {},
 }) => {
+  const [isCaliberReady, setIsCaliberReady] = useState(false);
+  const [isShown, setIsShown] = useState(false);
+  const [start] = useState(() => restingPosition(isMobile, isDrawerOpen, isTechOpen));
+
   return (
-    <div style={{ width: '100%', height: '100%', position: 'absolute', inset: 0 }}>
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        position: 'absolute',
+        inset: 0,
+        opacity: isShown ? 1 : 0,
+        transition: 'opacity 0.5s ease-out',
+      }}
+    >
       <Canvas
-        camera={{ position: [0, 0, 7.2], fov: isMobile ? 50 : 42 }}
+        camera={{ position: start, fov: isMobile ? 50 : 42 }}
         gl={{
           antialias: true,
           powerPreference: 'high-performance',
@@ -78,7 +149,7 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
         <directionalLight
           position={[-6, 4, 3]}
           intensity={isMatrixMode ? 0.05 : 1.4}
-          color="#38bdf8"
+          color={isCasebackView ? '#e0ecff' : '#a9d8f7'} // Close to neutral, so gold and steel keep their colour
         />
 
         {/* Front Fill Light */}
@@ -118,8 +189,9 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
         />
 
 
+        <Studio />
         <Suspense fallback={null}>
-          <group scale={isMobile ? [0.44, 0.44, 0.44] : [0.52, 0.52, 0.52]}>
+          <Reveal scale={isMobile ? 0.44 : 0.52} caliberReady={isCaliberReady} onReady={() => setIsShown(true)}>
             <WatchModel
               selectedHour={selectedHour}
               onSelectHour={onSelectHour}
@@ -138,18 +210,9 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
               finish={finish}
               onChangeFinish={onChangeFinish}
               onCycleFinish={onCycleFinish}
+              onCaliberReady={() => setIsCaliberReady(true)}
             />
-          </group>
-
-          {/* Soft Ground Contact Shadow */}
-          <ContactShadows
-            position={[0, -2.8, 0]}
-            opacity={0.5}
-            scale={7}
-            blur={2.0}
-            far={3.5}
-            color="#020617"
-          />
+          </Reveal>
 
           <CameraRig
             selectedHour={selectedHour}
@@ -161,19 +224,6 @@ export const WatchScene: React.FC<WatchSceneProps> = ({
           />
         </Suspense>
       </Canvas>
-      <Loader
-        containerStyles={{ background: 'rgba(4, 7, 13, 0.96)' }}
-        innerStyles={{ width: '260px', height: '2px', background: '#1e293b' }}
-        barStyles={{ background: '#38bdf8' }}
-        dataStyles={{
-          fontFamily: 'Outfit, sans-serif',
-          fontSize: '0.8rem',
-          color: '#cbd5e1',
-          letterSpacing: '0.15em',
-          textTransform: 'uppercase'
-        }}
-        dataInterpolation={(p) => `HOROLOGY ENGINE • INITIALIZING ${p.toFixed(0)}%`}
-      />
     </div>
   );
 };

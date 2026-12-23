@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { Html } from '@react-three/drei';
-import { createBezelTexture } from './materials';
+import { createBezelTexture, withFonts } from './materials';
+import { bezelGeometry } from './front';
 import { BEZEL_MARKERS } from '../../data/portfolioData';
 import { horologyAudio } from '../../audio/soundEffects';
 
@@ -19,7 +20,7 @@ export const WatchBezel: React.FC<WatchBezelProps> = ({
   const [hoveredMinute, setHoveredMinute] = useState<number | null>(null);
 
   // High-resolution procedural bezel texture with deep navy finish and crisp white typography
-  const bezelMap = useMemo(() => createBezelTexture(), []);
+  const bezelMap = useMemo(() => withFonts(createBezelTexture, ['bold 52px Outfit']), []);
 
   // Bezel markers click hit targets at 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55
   const markers = useMemo(() => {
@@ -39,56 +40,30 @@ export const WatchBezel: React.FC<WatchBezelProps> = ({
     });
   }, []);
 
-  // Outer knurled coin-edge teeth for the bezel grip ring
-  const coinEdgeTeeth = useMemo(() => {
-    const teeth = [];
-    const count = 90;
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2;
-      const r = 2.26;
-      const x = Math.cos(angle) * r;
-      const y = Math.sin(angle) * r;
-      teeth.push({ i, x, y, rotZ: angle });
-    }
-    return teeth;
-  }, []);
+  const g = bezelGeometry();
 
   return (
     <group position={[0, 0, 0.22]} rotation={[0, 0, bezelRotationAngle]}>
-      {/* Outer Coin Edge Steel Grip Ring Base */}
-      <mesh castShadow receiveShadow position={[0, 0, 0]}>
-        <ringGeometry args={[1.76, 2.3, 64]} />
-        <meshStandardMaterial
-          color="#cbd5e1"
-          metalness={0.96}
-          roughness={0.25}
-        />
+      {/* Milled coin-edge grip */}
+      <mesh geometry={g.grip}>
+        <meshStandardMaterial color="#cbd5e1" metalness={1} roughness={0.2} />
       </mesh>
 
-      {/* 3D Knurled Coin Edge Grips */}
-      {coinEdgeTeeth.map((t) => (
-        <mesh
-          key={`tooth-${t.i}`}
-          position={[t.x, t.y, 0.005]}
-          rotation={[0, 0, t.rotZ]}
-        >
-          <boxGeometry args={[0.025, 0.06, 0.03]} />
-          <meshStandardMaterial
-            color="#94a3b8"
-            metalness={0.96}
-            roughness={0.25}
-          />
-        </mesh>
-      ))}
+      {/* Polished steel lips either side of the insert */}
+      <mesh geometry={g.trim}>
+        <meshStandardMaterial color="#f1f5f9" metalness={1} roughness={0.1} side={THREE.DoubleSide} />
+      </mesh>
 
-      {/* Main Bezel Face with Crisp Navy & White Horological Markings */}
-      <mesh position={[0, 0, 0.015]} receiveShadow>
-        <ringGeometry args={[1.76, 2.27, 64]} />
-        <meshStandardMaterial
+      {/* Glossy ceramic insert with the minute scale */}
+      <mesh geometry={g.insert}>
+        <meshPhysicalMaterial
           map={bezelMap}
-          roughness={0.22}
-          metalness={0.85}
           color="#ffffff"
+          metalness={0}
+          roughness={0.3}
+          clearcoat={1}
+          clearcoatRoughness={0.06}
+          side={THREE.DoubleSide}
         />
       </mesh>
 

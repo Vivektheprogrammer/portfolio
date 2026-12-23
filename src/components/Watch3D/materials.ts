@@ -1,5 +1,34 @@
 import * as THREE from 'three';
 
+/** The font stylesheet loads without blocking, and until then the browser knows no web fonts. */
+const fontSheet = (): Promise<unknown> => {
+  const link = document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com/css"]');
+  if (!link || link.sheet) return Promise.resolve();
+  return new Promise((resolve) => {
+    link.addEventListener('load', resolve, { once: true });
+    link.addEventListener('error', resolve, { once: true });
+  });
+};
+
+const loadFonts = (fonts: string[]) => fontSheet().then(() => Promise.all(fonts.map((f) => document.fonts.load(f))));
+
+/** Resolves once the given fonts can be drawn on a canvas, or after 3 s without them. */
+export const fontsLoaded = (fonts: string[]): Promise<unknown> =>
+  Promise.race([loadFonts(fonts), new Promise((r) => setTimeout(r, 3000))]).catch(() => undefined);
+
+/** Draw straight away, then redraw once the lettering's web fonts have arrived. */
+export function withFonts(draw: () => THREE.CanvasTexture, fonts: string[]): THREE.CanvasTexture {
+  const texture = draw();
+  texture.anisotropy = 8;
+  loadFonts(fonts)
+    .then(() => {
+      texture.image = draw().image;
+      texture.needsUpdate = true;
+    })
+    .catch(() => undefined);
+  return texture;
+}
+
 // Procedural texture generation for Ice-Blue horizontal guilloché dial pattern with crisp branding
 export function createDialTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -261,160 +290,6 @@ export function createBezelTexture(): THREE.CanvasTexture {
     ctx.arc(0, 0, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
-  return texture;
-}
-
-// Procedural high-resolution Caseback Steel Ring Texture with circular laser engraving
-export function createCasebackRingTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    ctx.clearRect(0, 0, 1024, 1024);
-
-    // Brushed steel base ring with radial light variation
-    const grad = ctx.createRadialGradient(512, 512, 280, 512, 512, 512);
-    grad.addColorStop(0, '#94a3b8');
-    grad.addColorStop(0.2, '#e2e8f0');
-    grad.addColorStop(0.5, '#cbd5e1');
-    grad.addColorStop(0.8, '#94a3b8');
-    grad.addColorStop(1, '#475569');
-
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(512, 512, 510, 0, Math.PI * 2);
-    ctx.arc(512, 512, 280, 0, Math.PI * 2, true);
-    ctx.fill();
-
-    // Circular concentric micro-brushing rings
-    for (let r = 290; r < 505; r += 4) {
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.05 + (r % 8 === 0 ? 0.08 : 0.02)})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(512, 512, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // Circular Laser Engraving: "CRAFTED BY VIVEK R" (Top) and "DEDICATED TO WATCH ENGINEERING & CRAFTSMEN" (Bottom)
-    const topText = '★ CRAFTED BY VIVEK R ★';
-    const botText = '★ DEDICATED TO WATCH ENGINEERING & CRAFTSMEN ★';
-
-    ctx.font = '900 42px "Outfit", "Space Grotesk", sans-serif';
-    ctx.fillStyle = '#0f172a';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // 1. Draw curved top text (Clockwise from left to right along top arc)
-    const rTop = 410;
-    const stepTop = (Math.PI * 0.72) / topText.length;
-    const startAngleTop = -Math.PI / 2 - (stepTop * topText.length) / 2 + stepTop / 2;
-
-    for (let i = 0; i < topText.length; i++) {
-      const char = topText[i];
-      const angle = startAngleTop + i * stepTop;
-      const x = 512 + Math.cos(angle) * rTop;
-      const y = 512 + Math.sin(angle) * rTop;
-
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle + Math.PI / 2);
-      ctx.fillText(char, 0, 0);
-      ctx.restore();
-    }
-
-    // 2. Draw curved bottom text (Smooth left-to-right reading along bottom arc)
-    ctx.font = '800 34px "Outfit", "Space Grotesk", sans-serif';
-    const rBot = 410;
-    const stepBot = (Math.PI * 1.05) / botText.length;
-    const startAngleBot = Math.PI / 2 + (stepBot * botText.length) / 2 - stepBot / 2;
-
-    for (let i = 0; i < botText.length; i++) {
-      const char = botText[i];
-      const angle = startAngleBot - i * stepBot;
-      const x = 512 + Math.cos(angle) * rBot;
-      const y = 512 + Math.sin(angle) * rBot;
-
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle - Math.PI / 2);
-      ctx.fillText(char, 0, 0);
-      ctx.restore();
-    }
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
-  return texture;
-}
-
-// Procedural Geneva Stripes (Côtes de Genève) for Caliber Movement
-export function createCaliberGenevaTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    // Rhodium base
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(0, 0, 512, 512);
-
-    // Geneva stripes (alternating soft wave gradients)
-    const stripeWidth = 28;
-    for (let x = 0; x < 512; x += stripeWidth) {
-      const grad = ctx.createLinearGradient(x, 0, x + stripeWidth, 0);
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
-      grad.addColorStop(0.4, 'rgba(203, 213, 225, 0.25)');
-      grad.addColorStop(0.85, 'rgba(100, 116, 139, 0.35)');
-      grad.addColorStop(1, 'rgba(51, 65, 85, 0.45)');
-
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, 0, stripeWidth, 512);
-    }
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-// Procedural 24K Gold Rotor Inscription Texture
-export function createRotorTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    ctx.clearRect(0, 0, 1024, 512);
-
-    // 24K Gold metallic gradient
-    const grad = ctx.createLinearGradient(0, 0, 1024, 0);
-    grad.addColorStop(0, '#d97706');
-    grad.addColorStop(0.3, '#fbbf24');
-    grad.addColorStop(0.6, '#fef08a');
-    grad.addColorStop(0.85, '#f59e0b');
-    grad.addColorStop(1, '#b45309');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 512);
-
-    // Clean Inscription: "CRAFTED BY VIVEK R" & "DEDICATED TO WATCH ENGINEERING & CRAFTSMEN"
-    ctx.font = 'bold 38px "Outfit", "Space Grotesk", sans-serif';
-    ctx.fillStyle = '#78350f';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('CRAFTED BY VIVEK R', 512, 125);
-    ctx.font = 'bold 26px "Outfit", "Space Grotesk", sans-serif';
-    ctx.fillStyle = '#92400e';
-    ctx.fillText('DEDICATED TO WATCH ENGINEERING & CRAFTSMEN', 512, 215);
   }
 
   const texture = new THREE.CanvasTexture(canvas);

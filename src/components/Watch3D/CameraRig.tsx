@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -12,6 +12,15 @@ interface CameraRigProps {
   isMobile: boolean;
   crownPosition?: number;
 }
+
+/** Where the camera settles for each layout; the scene also starts here. */
+export const restingPosition = (isMobile: boolean, isDrawerOpen: boolean, isTechOpen: boolean): [number, number, number] => {
+  if (isMobile) return [0, isDrawerOpen || isTechOpen ? -1.9 : 0, 7.6];
+  if (isDrawerOpen) return [1.5, 0, 6.6];
+  // Keeps the watch clear of the right-side TechnologyInspector
+  if (isTechOpen) return [1.2, 0, 6.6];
+  return [0, 0, 6.4];
+};
 
 export const CameraRig: React.FC<CameraRigProps> = ({
   selectedHour,
@@ -30,30 +39,16 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   const targetPos = useRef(new THREE.Vector3(0, 0, isMobile ? 7.6 : 6.4));
   const targetLookAt = useRef(new THREE.Vector3(0, 0, 0));
 
+  const [initialTarget] = useState(() => {
+    const [x, y] = restingPosition(isMobile, isDrawerOpen, isTechOpen);
+    return new THREE.Vector3(x, y, 0);
+  });
+
   useEffect(() => {
     isTransitioning.current = true;
-    if (isMobile) {
-      if (isDrawerOpen || isTechOpen) {
-        // Shift camera down so the full watch is centered in the upper visible area
-        targetPos.current.set(0, -1.9, 7.6);
-        targetLookAt.current.set(0, -1.9, 0);
-      } else {
-        targetPos.current.set(0, 0, 7.6);
-        targetLookAt.current.set(0, 0, 0);
-      }
-    } else {
-      if (isDrawerOpen) {
-        targetPos.current.set(1.5, 0, 6.6);
-        targetLookAt.current.set(1.5, 0, 0);
-      } else if (isTechOpen) {
-        // Shift camera right so the watch sits on the left, completely clear of the right-side TechnologyInspector
-        targetPos.current.set(1.2, 0, 6.6);
-        targetLookAt.current.set(1.2, 0, 0);
-      } else {
-        targetPos.current.set(0, 0, 6.4);
-        targetLookAt.current.set(0, 0, 0);
-      }
-    }
+    const [x, y, z] = restingPosition(isMobile, isDrawerOpen, isTechOpen);
+    targetPos.current.set(x, y, z);
+    targetLookAt.current.set(x, y, 0);
   }, [selectedHour, isDrawerOpen, isTechOpen, isMobile, isCasebackView, crownPosition]);
 
   useFrame((_, delta) => {
@@ -77,6 +72,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({
   return (
     <OrbitControls
       ref={controlsRef}
+      target={initialTarget}
       enablePan={false}
       enableZoom={crownPosition === 0}
       enableRotate={crownPosition === 0}

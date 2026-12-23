@@ -2,6 +2,7 @@ import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
+import { crownGeometry } from './front';
 import { horologyAudio } from '../../audio/soundEffects';
 import { WatchFinish, WATCH_FINISHES, WATCH_FINISH_KEYS } from './materials';
 
@@ -180,19 +181,7 @@ export const WatchCrown: React.FC<WatchCrownProps> = ({
     };
   }, [crownPosition, handleStepFinish, handleStepHour]);
 
-  // Crown fluting ridges
-  const flutes = useMemo(() => {
-    const items = [];
-    const count = 28;
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2;
-      const r = 0.22;
-      const y = Math.cos(angle) * r;
-      const z = Math.sin(angle) * r;
-      items.push({ i, y, z, rotX: angle });
-    }
-    return items;
-  }, []);
+  const g = crownGeometry();
 
   useFrame((_, delta) => {
     if (crownGroupRef.current) {
@@ -261,45 +250,41 @@ export const WatchCrown: React.FC<WatchCrownProps> = ({
 
         {/* Rotating Crown Body Group */}
         <group ref={crownBodyRef}>
-          {/* Main Knurled Cylinder */}
-          <mesh castShadow rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.22, 0.22, 0.22, 32]} />
+          {/* Fluted grip */}
+          <mesh geometry={g.grip}>
             <meshStandardMaterial
-              color={isHovered || crownPosition > 0 ? '#38bdf8' : mat.accent}
-              metalness={mat.metalness}
-              roughness={mat.roughness * 0.7}
+              color={isHovered || crownPosition > 0 ? '#38bdf8' : mat.primary}
+              metalness={1}
+              roughness={mat.roughness}
             />
           </mesh>
 
-          {/* Fluting Ridges */}
-          {flutes.map((f) => (
-            <mesh
-              key={`flute-${f.i}`}
-              position={[0, f.y, f.z]}
-              rotation={[f.rotX, 0, 0]}
-            >
-              <boxGeometry args={[0.2, 0.02, 0.02]} />
-              <meshStandardMaterial
-                color={crownPosition > 0 ? '#bae6fd' : mat.secondary}
-                metalness={mat.metalness}
-                roughness={mat.roughness}
-              />
-            </mesh>
-          ))}
-
-          {/* Polished Crown Cap / Emblem */}
-          <mesh position={[0.11, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <circleGeometry args={[0.2, 32]} />
+          {/* Polished collar and stepped cap */}
+          <mesh geometry={g.polished}>
             <meshStandardMaterial
-              color={isHovered || crownPosition > 0 ? '#38bdf8' : mat.accent}
-              metalness={mat.metalness}
+              color={isHovered || crownPosition > 0 ? '#7dd3fc' : mat.accent}
+              metalness={1}
+              roughness={mat.roughness * 0.6}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+
+          {/* Crown jewel: a sapphire cabochon */}
+          <mesh geometry={g.jewel}>
+            <meshPhysicalMaterial
+              color="#1257c4"
+              emissive="#0b3f9e"
+              emissiveIntensity={0.55}
+              metalness={0}
               roughness={0.06}
+              clearcoat={1}
+              clearcoatRoughness={0.02}
             />
           </mesh>
 
-          {/* Crown Emblem Star Inlay */}
-          <mesh position={[0.115, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <ringGeometry args={[0.08, 0.12, 16]} />
+          {/* Pulsing ring around the jewel */}
+          <mesh position={[0.124, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <ringGeometry args={[0.134, 0.15, 40]} />
             <meshBasicMaterial
               ref={crownPulseRef}
               transparent

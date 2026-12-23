@@ -2,8 +2,10 @@ import React, { useMemo, useState, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
-import { createDialTexture, createDialBumpMap, createDateTexture } from './materials';
+import { createDialTexture, createDialBumpMap, createDateTexture, withFonts } from './materials';
 import { horologyAudio } from '../../audio/soundEffects';
+import { dialGeometry } from './front';
+import { OpenHeart } from './OpenHeart';
 import { HOUR_SECTIONS } from '../../data/portfolioData';
 
 interface WatchDialProps {
@@ -69,7 +71,7 @@ export const WatchDial: React.FC<WatchDialProps> = ({
   });
 
   // Generate procedural textures once
-  const dialMap = useMemo(() => createDialTexture(), []);
+  const dialMap = useMemo(() => withFonts(createDialTexture, ['900 54px Cinzel', 'bold 44px Outfit']), []);
   const dialBump = useMemo(() => createDialBumpMap(), []);
 
   // Current day of month for the date window
@@ -77,7 +79,10 @@ export const WatchDial: React.FC<WatchDialProps> = ({
     return new Date().getDate().toString().padStart(2, '0');
   }, []);
 
-  const dateMap = useMemo(() => createDateTexture(currentDay), [currentDay]);
+  const dateMap = useMemo(
+    () => withFonts(() => createDateTexture(currentDay), ['bold 125px Outfit']),
+    [currentDay]
+  );
 
   // 12 hour positions around the dial (0° at 12 o'clock, clockwise)
   const hourIndices = useMemo(() => {
@@ -94,29 +99,12 @@ export const WatchDial: React.FC<WatchDialProps> = ({
     return items;
   }, []);
 
-  // 60 minute ticks around the chapter ring
-  const minuteTicks = useMemo(() => {
-    const ticks = [];
-    for (let m = 0; m < 60; m++) {
-      const isHour = m % 5 === 0;
-      const angle = -(m / 60) * Math.PI * 2 + Math.PI / 2;
-      const rInner = isHour ? 1.62 : 1.66;
-      const rOuter = 1.72;
-      const x1 = Math.cos(angle) * rInner;
-      const y1 = Math.sin(angle) * rInner;
-      const x2 = Math.cos(angle) * rOuter;
-      const y2 = Math.sin(angle) * rOuter;
-      const rotZ = angle - Math.PI / 2;
-      ticks.push({ m, isHour, x: (x1 + x2) / 2, y: (y1 + y2) / 2, rotZ, length: rOuter - rInner });
-    }
-    return ticks;
-  }, []);
+  const g = dialGeometry();
 
   return (
     <group position={[0, 0, 0.12]}>
       {/* Main Textured Dial Base with Brand Plate and Horizontal Guilloché */}
-      <mesh receiveShadow>
-        <circleGeometry args={[1.78, 64]} />
+      <mesh geometry={g.plate}>
         <meshStandardMaterial
           map={dialMap}
           bumpMap={dialBump}
@@ -127,45 +115,27 @@ export const WatchDial: React.FC<WatchDialProps> = ({
         />
       </mesh>
 
-      {/* Inner Chapter Ring / Flange Bevel */}
-      <mesh position={[0, 0, 0.04]}>
-        <ringGeometry args={[1.75, 1.82, 64]} />
-        <meshStandardMaterial
-          color="#0d233a"
-          metalness={0.8}
-          roughness={0.3}
-        />
+      <OpenHeart />
+
+      {/* Sloped flange between dial and crystal */}
+      <mesh geometry={g.flange}>
+        <meshStandardMaterial color="#31577d" metalness={1} roughness={0.3} side={THREE.DoubleSide} />
       </mesh>
 
-      {/* Minute Track Marks */}
-      {minuteTicks.map((tick) => (
-        <mesh
-          key={`tick-${tick.m}`}
-          position={[tick.x, tick.y, 0.005]}
-          rotation={[0, 0, tick.rotZ]}
-        >
-          <planeGeometry args={[tick.isHour ? 0.024 : 0.012, tick.length]} />
-          <meshBasicMaterial
-            color={tick.isHour ? '#f8fafc' : '#bae6fd'}
-            transparent={!tick.isHour}
-            opacity={tick.isHour ? 1 : 0.6}
-          />
-        </mesh>
-      ))}
+      {/* Printed minute track */}
+      <mesh geometry={g.hourMarks}>
+        <meshBasicMaterial color="#f8fafc" />
+      </mesh>
+      <mesh geometry={g.minuteMarks}>
+        <meshBasicMaterial color="#bae6fd" transparent opacity={0.6} />
+      </mesh>
 
-      {/* Date Window at 3 o'clock (x ~ 1.05, y = 0) */}
-      <group position={[1.05, 0, 0.01]}>
-        {/* Outer Silver Bezel Frame */}
-        <mesh position={[0, 0, 0.01]}>
-          <planeGeometry args={[0.38, 0.3]} />
-          <meshStandardMaterial
-            color="#f1f5f9"
-            metalness={0.98}
-            roughness={0.12}
-          />
+      {/* Date window at 3 o'clock, recessed in a bevelled frame */}
+      <group position={[1.05, 0, 0]}>
+        <mesh geometry={g.dateFrame} position={[0, 0, 0.004]}>
+          <meshStandardMaterial color="#f1f5f9" metalness={1} roughness={0.12} />
         </mesh>
-        {/* Sharp High-Contrast Date Numeral Disc */}
-        <mesh position={[0, 0, 0.025]}>
+        <mesh position={[0, 0, 0.008]}>
           <planeGeometry args={[0.32, 0.24]} />
           <meshBasicMaterial map={dateMap} />
         </mesh>
@@ -179,8 +149,7 @@ export const WatchDial: React.FC<WatchDialProps> = ({
         const isThree = hour === 3;
 
         // At 3 o'clock, we have the date window, so marker is shorter
-        const markerLength = isTwelve ? 0.32 : isThree ? 0.16 : 0.28;
-        const markerWidth = isTwelve ? 0.08 : 0.065;
+        const baton = isTwelve ? g.batons.twelve : isThree ? g.batons.three : g.batons.regular;
         const markerX = isThree ? x + 0.18 : x;
 
         return (
@@ -208,8 +177,7 @@ export const WatchDial: React.FC<WatchDialProps> = ({
             }}
           >
             {/* 3D Applied Silver Index Base */}
-            <mesh castShadow position={[0, 0, 0.015]}>
-              <boxGeometry args={[markerWidth, markerLength, 0.03]} />
+            <mesh geometry={baton.body} position={[0, 0, 0.008]}>
               <meshStandardMaterial
                 ref={(el) => {
                   baseRefs.current[hour] = el;
@@ -221,14 +189,13 @@ export const WatchDial: React.FC<WatchDialProps> = ({
                     ? '#7dd3fc'
                     : '#f1f5f9'
                 }
-                metalness={0.94}
+                metalness={1}
                 roughness={0.12}
               />
             </mesh>
 
             {/* Inlay Channel */}
-            <mesh position={[0, 0, 0.032]}>
-              <boxGeometry args={[markerWidth * 0.65, markerLength * 0.7, 0.005]} />
+            <mesh geometry={baton.lume} position={[0, 0, 0.034]}>
               <meshBasicMaterial
                 ref={(el) => {
                   inlayRefs.current[hour] = el;
@@ -246,17 +213,15 @@ export const WatchDial: React.FC<WatchDialProps> = ({
             {/* If 12 o'clock, add second parallel baton for authentic luxury watch style */}
             {isTwelve && (
               <group position={[0.1, 0, 0]}>
-                <mesh castShadow position={[0, 0, 0.015]}>
-                  <boxGeometry args={[markerWidth, markerLength, 0.03]} />
+                <mesh geometry={baton.body} position={[0, 0, 0.008]}>
                   <meshStandardMaterial
                     ref={baseTwelveRefs}
                     color={isSelected ? '#38bdf8' : isHovered ? '#7dd3fc' : '#f1f5f9'}
-                    metalness={0.94}
+                    metalness={1}
                     roughness={0.12}
                   />
                 </mesh>
-                <mesh position={[0, 0, 0.032]}>
-                  <boxGeometry args={[markerWidth * 0.65, markerLength * 0.7, 0.005]} />
+                <mesh geometry={baton.lume} position={[0, 0, 0.034]}>
                   <meshBasicMaterial
                     ref={inlayTwelveRefs}
                     color={isSelected ? '#38bdf8' : isHovered ? '#a5f3fc' : '#ffffff'}

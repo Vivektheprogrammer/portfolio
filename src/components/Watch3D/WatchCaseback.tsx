@@ -1,121 +1,221 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
-import {
-  createCasebackRingTexture,
-  createCaliberGenevaTexture,
-  createRotorTexture,
-} from './materials';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Caliber, LAYOUT, buildCaliber } from './caliber';
+import { beatAt } from './escapement';
 import { horologyAudio } from '../../audio/soundEffects';
 
 interface WatchCasebackProps {
+  onReady: () => void;
   onOpenPoetByte?: () => void;
   onFlipToDial?: () => void;
 }
 
-export const WatchCaseback: React.FC<WatchCasebackProps> = ({
-  onOpenPoetByte,
-  onFlipToDial,
-}) => {
-  const rotorRef = useRef<THREE.Group>(null);
-  const balanceWheelRef = useRef<THREE.Group>(null);
-  const escapeWheelRef = useRef<THREE.Group>(null);
-  const centerWheelRef = useRef<THREE.Group>(null);
-  const thirdWheelRef = useRef<THREE.Group>(null);
-  const fourthWheelRef = useRef<THREE.Group>(null);
-  const ratchetWheelRef = useRef<THREE.Group>(null);
+type Parts = Caliber;
 
-  // Procedural high-resolution textures
-  const casebackRingMap = useMemo(() => createCasebackRingTexture(), []);
-  const genevaStripeMap = useMemo(() => createCaliberGenevaTexture(), []);
-  const rotorMap = useMemo(() => createRotorTexture(), []);
+// Movement constants
+const ROTOR_GRAVITY = 24; // Pendulum stiffness of the winding mass
+const ROTOR_DRAG = 0.55; // Bearing drag, per second
+const ROTOR_FRICTION = 0.35; // Constant friction that finally brings it to rest
+const ROTOR_MAX_SPEED = 13;
+const PHYSICS_STEP = 1 / 240;
 
-  // Procedural Perlage (circular engine-turned graining) texture for mainplate
-  const perlageMap = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(0, 0, 512, 512);
-      for (let r = 24; r < 260; r += 26) {
-        const count = Math.max(6, Math.floor((2 * Math.PI * r) / 26));
-        for (let i = 0; i < count; i++) {
-          const a = (i / count) * Math.PI * 2;
-          const cx = 256 + Math.cos(a) * r;
-          const cy = 256 + Math.sin(a) * r;
-          const grad = ctx.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 18);
-          grad.addColorStop(0, 'rgba(241, 245, 249, 0.55)');
-          grad.addColorStop(0.6, 'rgba(148, 163, 184, 0.25)');
-          grad.addColorStop(1, 'rgba(30, 41, 59, 0.45)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(cx, cy, 18, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
+const Screw: React.FC<Parts & { at: [number, number, number]; r: number; turn: number; blued?: boolean }> = ({
+  g,
+  m,
+  at,
+  r,
+  turn,
+  blued,
+}) => (
+  <group position={at} rotation={[0, 0, turn]} scale={r}>
+    <mesh geometry={g.sink} material={m.slot} scale={0.86} position={[0, 0, 0.02]} />
+    <mesh geometry={g.screwHead} material={blued ? m.blued : m.polished} position={[0, 0, 0.12]} />
+    <mesh geometry={g.screwSlot} material={m.slot} position={[0, 0, 0.268]} />
+  </group>
+);
+
+const Jewel: React.FC<Parts & { at: [number, number, number]; r: number }> = ({ g, m, at, r }) => (
+  <group position={at} scale={r}>
+    <mesh geometry={g.sink} material={m.goldPolished} />
+    <mesh geometry={g.dome} material={m.ruby} scale={[1, 1, 0.22]} />
+    <mesh geometry={g.disc} material={m.polished} scale={0.24} position={[0, 0, 0.24]} />
+  </group>
+);
+
+/** Builds the movement in small slices, then reports when it can be shown. */
+const WatchCaseback: React.FC<WatchCasebackProps> = (props) => {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const [caliber, setCaliber] = useState<Caliber | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    if (scene.environment) {
+      buildCaliber(gl, scene.environment)
+        .then((built) => {
+          if (alive) setCaliber(built);
+        })
+        .catch((error) => {
+          // A plain steel back is better than no watch at all
+          console.error('Caliber could not be built', error);
+          if (!alive) return;
+          setFailed(true);
+          props.onReady();
+        });
     }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = 4;
-    return tex;
+    return () => {
+      alive = false;
+    };
+  }, [gl, scene]);
+
+  return (
+    <>
+      {failed && (
+        <mesh position={[0, 0, -0.215]} rotation={[0, Math.PI, 0]}>
+          <circleGeometry args={[2.36, 64]} />
+          <meshStandardMaterial color="#b9bec5" metalness={1} roughness={0.35} />
+        </mesh>
+      )}
+      {caliber && <Movement {...props} {...caliber} />}
+    </>
+  );
+};
+
+export default WatchCaseback;
+
+const Movement: React.FC<WatchCasebackProps & Parts> = ({ onFlipToDial, onReady, g, m }) => {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+
+  const rootRef = useRef<THREE.Group>(null);
+  const movementRef = useRef<THREE.Group>(null);
+  const rotorRef = useRef<THREE.Group>(null);
+  const ballsRef = useRef<THREE.Group>(null);
+  const balanceRef = useRef<THREE.Group>(null);
+  const forkRef = useRef<THREE.Group>(null);
+  const escapeRef = useRef<THREE.Mesh>(null);
+  const fourthRef = useRef<THREE.Mesh>(null);
+  const thirdRef = useRef<THREE.Mesh>(null);
+  const ratchetRef = useRef<THREE.Group>(null);
+  const crownRef = useRef<THREE.Group>(null);
+  const reductionRef = useRef<THREE.Group>(null);
+
+  const parts = { g, m };
+
+  // Compile shaders off the main thread before the first frame that needs them
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let alive = true;
+    root.visible = false;
+    gl.compileAsync(root, camera, scene).then(() => {
+      if (!alive) return;
+      root.visible = true;
+      onReady();
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  // Helper to precompute gear teeth positions
-  const makeTeeth = (count: number, radius: number) =>
-    Array.from({ length: count }, (_, i) => {
-      const a = (i / count) * Math.PI * 2;
-      return { x: Math.cos(a) * radius, y: Math.sin(a) * radius, rotZ: a };
+  // The crystal and ring take the clicks; skip hit-testing the detailed parts
+  useEffect(() => {
+    movementRef.current?.traverse((o) => {
+      o.raycast = () => {};
     });
+  }, []);
 
-  const centerTeeth = useMemo(() => makeTeeth(36, 0.35), []);
-  const thirdTeeth = useMemo(() => makeTeeth(28, 0.285), []);
-  const fourthTeeth = useMemo(() => makeTeeth(24, 0.225), []);
-  const escapeTeeth = useMemo(() => makeTeeth(15, 0.165), []);
-  const ratchetTeeth = useMemo(() => makeTeeth(32, 0.325), []);
-
-  // Smooth realistic physical oscillation for rotor, gear train, and high-beat balance wheel
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-
-    // High-beat Glucydur balance wheel oscillation (4 Hz / 28,800 vph)
-    if (balanceWheelRef.current) {
-      balanceWheelRef.current.rotation.z = Math.sin(t * 24) * 1.95;
-    }
-
-    // Micro escapement tick rotation & subtle gear train motion
-    if (escapeWheelRef.current) escapeWheelRef.current.rotation.z = t * 4.5;
-    if (fourthWheelRef.current) fourthWheelRef.current.rotation.z = -t * 0.45;
-    if (thirdWheelRef.current) thirdWheelRef.current.rotation.z = t * 0.18;
-    if (centerWheelRef.current) centerWheelRef.current.rotation.z = -t * 0.08;
-    if (ratchetWheelRef.current) ratchetWheelRef.current.rotation.z = t * 0.04;
-
-    // Heavy automatic rotor pendulum inertia (natural gravitation sway)
-    if (rotorRef.current) {
-      rotorRef.current.rotation.z =
-        Math.sin(t * 1.1) * 0.85 +
-        Math.cos(t * 0.65) * 0.45 +
-        Math.sin(t * 2.4) * 0.1;
-    }
+  const rotor = useRef({
+    angle: 0.9,
+    speed: 0,
+    wound: 0,
+    lastYaw: null as number | null,
+    yawSpeed: 0,
+    nextNudge: 2.5,
+    nudgeLeft: 0,
+    nudgeForce: 0,
   });
+  const tmp = useMemo(
+    () => ({ axis: new THREE.Vector3(), down: new THREE.Vector3(), q: new THREE.Quaternion() }),
+    []
+  );
 
-  // 8 Ruby jewel bearings in gold chatons with blued steel screws
-  const jewels = [
-    { x: 0.42, y: 0.32, size: 0.04 },
-    { x: -0.38, y: 0.45, size: 0.038 },
-    { x: -0.52, y: -0.18, size: 0.042 },
-    { x: 0.28, y: -0.42, size: 0.038 },
-    { x: 0, y: 0, size: 0.052 }, // Center pinion
-    { x: 0.48, y: -0.15, size: 0.036 },
-    { x: -0.18, y: 0.22, size: 0.038 },
-    { x: -0.46, y: -0.38, size: 0.046 }, // Balance staff jewel
-  ];
+  useFrame(({ clock, camera }, delta) => {
+    if (!rootRef.current) return;
+    const t = clock.elapsedTime;
+    const dt = Math.min(delta, 0.05);
+    const r = rotor.current;
+    const { axis, down, q } = tmp;
 
-  // 6 Caseback tool removal wrench notches (signature luxury diver/dress watch detail)
-  const wrenchNotches = [0, 60, 120, 180, 240, 300];
+    // ── How the watch is held, as the viewer sees it ──────────────────────
+    rootRef.current.getWorldQuaternion(q);
+    axis.set(0, 0, 1).applyQuaternion(q);
+    down.copy(camera.position).normalize();
+    if (movementRef.current) movementRef.current.visible = axis.dot(down) > -0.05; // Skip drawing it from the front
+
+    axis.set(1, 0, 0).applyQuaternion(q).transformDirection(camera.matrixWorldInverse);
+    const yaw = Math.atan2(axis.z, axis.x);
+    down.set(0, -1, 0).transformDirection(camera.matrixWorld).applyQuaternion(q.invert());
+
+    // Flipping or dragging the watch throws the rotor through its own inertia
+    if (r.lastYaw !== null && dt > 0) {
+      const turned = Math.atan2(Math.sin(yaw - r.lastYaw), Math.cos(yaw - r.lastYaw));
+      const yawSpeed = THREE.MathUtils.lerp(r.yawSpeed, THREE.MathUtils.clamp(turned / dt, -15, 15), 0.35);
+      r.speed += (yawSpeed - r.yawSpeed) * 0.8 * Math.cos(r.angle);
+      r.yawSpeed = yawSpeed;
+    }
+    r.lastYaw = yaw;
+
+    // Occasional wrist movement; now and then strong enough for a full turn
+    r.nextNudge -= dt;
+    if (r.nextNudge <= 0) {
+      const strong = Math.random() < 0.35;
+      r.nudgeLeft = 0.28;
+      r.nudgeForce = (Math.random() < 0.5 ? -1 : 1) * (strong ? 46 : 18 + Math.random() * 12);
+      r.nextNudge = 4 + Math.random() * 3.5;
+    }
+    const sway = Math.sin(t * 0.7) * 0.07 + Math.sin(t * 1.13 + 1) * 0.05;
+
+    // ── Rotor: a damped pendulum, integrated in small fixed steps ─────────
+    const before = r.angle;
+    const steps = Math.max(1, Math.ceil(dt / PHYSICS_STEP));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      let torque = ROTOR_GRAVITY * (Math.sin(r.angle) * down.y + Math.cos(r.angle) * (down.x + sway));
+      if (r.nudgeLeft > 0) {
+        torque += r.nudgeForce;
+        r.nudgeLeft -= h;
+      }
+      r.speed += (torque - r.speed * ROTOR_DRAG) * h;
+      r.speed -= Math.sign(r.speed) * Math.min(Math.abs(r.speed), ROTOR_FRICTION * h);
+      r.speed = THREE.MathUtils.clamp(r.speed, -ROTOR_MAX_SPEED, ROTOR_MAX_SPEED);
+      r.angle += r.speed * h;
+    }
+    if (rotorRef.current) rotorRef.current.rotation.z = r.angle;
+    if (ballsRef.current) ballsRef.current.rotation.z = r.angle * 0.5; // Balls roll at half speed
+
+    // Both swing directions wind the barrel through the reduction wheel
+    r.wound += Math.abs(r.angle - before) * 0.12;
+    if (reductionRef.current) reductionRef.current.rotation.z = r.wound;
+    if (ratchetRef.current) ratchetRef.current.rotation.z = -r.wound * (34 / 56);
+    if (crownRef.current) crownRef.current.rotation.z = r.wound * (34 / 30);
+
+    // ── Escapement: the train advances one step on every beat ─────────────
+    const beat = beatAt(t);
+    if (balanceRef.current) balanceRef.current.rotation.z = beat.balance;
+    m.springTwist.value = beat.balance;
+    if (escapeRef.current) escapeRef.current.rotation.z = beat.escape;
+    if (forkRef.current) forkRef.current.rotation.z = -0.56 + beat.fork;
+    if (fourthRef.current) fourthRef.current.rotation.z = (-beat.seconds * Math.PI * 2) / 60;
+    if (thirdRef.current) thirdRef.current.rotation.z = (beat.seconds * Math.PI * 2) / 450;
+  });
 
   return (
     <group
+      ref={rootRef}
       position={[0, 0, -0.22]}
       rotation={[0, Math.PI, 0]}
       onClick={(e) => {
@@ -132,419 +232,146 @@ export const WatchCaseback: React.FC<WatchCasebackProps> = ({
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* ========================================================
-          1. OUTER 316L POLISHED STEEL CASEBACK BEZEL & ENGRAVED RIM
-          ======================================================== */}
-      {/* Outer Laser-Engraved Steel Ring */}
-      <mesh receiveShadow position={[0, 0, 0.006]}>
-        <ringGeometry args={[1.22, 2.22, 64]} />
-        <meshStandardMaterial
-          map={casebackRingMap}
-          metalness={0.97}
-          roughness={0.16}
-        />
-      </mesh>
+      {/* 1. ENGRAVED STEEL CASEBACK RING */}
+      <mesh geometry={g.rimBevel} material={m.polished} />
+      <mesh geometry={g.ringFloor} material={m.recess} position={[0, 0, 0.004]} />
+      <mesh geometry={g.ring} material={[m.ring, m.polished]} position={[0, 0, -0.009]} />
+      <mesh geometry={g.glassLip} material={m.polished} />
+      <mesh geometry={g.flange} material={m.flange} />
 
-      {/* Caseback Outer Chamfer Step */}
-      <mesh position={[0, 0, 0.014]}>
-        <ringGeometry args={[2.2, 2.34, 64]} />
-        <meshStandardMaterial color="#f1f5f9" metalness={0.99} roughness={0.08} />
-      </mesh>
+      {/* 2. AUTOMATIC MOVEMENT */}
+      <group ref={movementRef}>
+        <mesh geometry={g.mainplate} material={m.mainplate} position={[0, 0, -0.15]} />
 
-      {/* Caseback Inner Glass Retaining Bezel */}
-      <mesh position={[0, 0, 0.016]}>
-        <ringGeometry args={[1.18, 1.25, 64]} />
-        <meshStandardMaterial color="#cbd5e1" metalness={0.98} roughness={0.12} />
-      </mesh>
-
-      {/* 6 Machined Caseback Removal Wrench Notches */}
-      {wrenchNotches.map((deg) => {
-        const rad = (deg * Math.PI) / 180;
-        const x = Math.cos(rad) * 2.08;
-        const y = Math.sin(rad) * 2.08;
-        return (
-          <group key={`wrench-notch-${deg}`} position={[x, y, 0.012]} rotation={[0, 0, rad]}>
-            <mesh>
-              <boxGeometry args={[0.18, 0.07, 0.025]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.4} />
-            </mesh>
-          </group>
-        );
-      })}
-
-      {/* 6 Peripheral Polished Screws */}
-      {[30, 90, 150, 210, 270, 330].map((deg) => {
-        const rad = (deg * Math.PI) / 180;
-        const x = Math.cos(rad) * 1.88;
-        const y = Math.sin(rad) * 1.88;
-        return (
-          <group key={`caseback-screw-${deg}`} position={[x, y, 0.01]}>
-            <mesh>
-              <circleGeometry args={[0.065, 16]} />
-              <meshStandardMaterial color="#f8fafc" metalness={0.99} roughness={0.08} />
-            </mesh>
-            <mesh position={[0, 0, 0.003]}>
-              <planeGeometry args={[0.09, 0.016]} />
-              <meshBasicMaterial color="#090d16" />
-            </mesh>
-          </group>
-        );
-      })}
-
-      {/* ========================================================
-          2. INTERNAL CALIBER MOVEMENT (Inside Exhibition Glass)
-          ======================================================== */}
-      <group position={[0, 0, -0.04]}>
-        {/* Main Movement Baseplate with Rhodium / Côtes de Genève Finish */}
-        <mesh position={[0, 0, 0]}>
-          <circleGeometry args={[1.18, 64]} />
-          <meshStandardMaterial
-            map={genevaStripeMap}
-            metalness={0.95}
-            roughness={0.2}
-            color="#cbd5e1"
-          />
-        </mesh>
-
-        {/* Underlying Perlage Circular Graining Lower Plate */}
-        <mesh position={[0, 0, 0.005]}>
-          <circleGeometry args={[1.15, 64]} />
-          <meshStandardMaterial
-            map={perlageMap}
-            color="#cbd5e1"
-            metalness={0.9}
-            roughness={0.28}
-          />
-        </mesh>
-
-        {/* Brushed Steel Mainspring Barrel & Ratchet Wheel at 2 o'clock */}
-        <group ref={ratchetWheelRef} position={[0.48, 0.44, 0.012]}>
-          <mesh>
-            <circleGeometry args={[0.31, 32]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.96} roughness={0.2} />
-          </mesh>
-          <mesh position={[0, 0, 0.002]}>
-            <ringGeometry args={[0.12, 0.28, 32]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.95} roughness={0.25} />
-          </mesh>
-          {ratchetTeeth.map((tooth, i) => (
-            <mesh key={`ratchet-t-${i}`} position={[tooth.x, tooth.y, 0.002]} rotation={[0, 0, tooth.rotZ]}>
-              <boxGeometry args={[0.032, 0.018, 0.006]} />
-              <meshStandardMaterial color="#e2e8f0" metalness={0.97} roughness={0.18} />
-            </mesh>
-          ))}
-          <mesh position={[0, 0, 0.005]}>
-            <circleGeometry args={[0.05, 16]} />
-            <meshStandardMaterial color="#0284c7" metalness={0.92} roughness={0.18} />
-          </mesh>
+        {/* Going train, partly hidden beneath the bridges */}
+        <mesh ref={thirdRef} geometry={g.third} material={m.brass} position={[...LAYOUT.third, -0.143]} />
+        <mesh ref={fourthRef} geometry={g.fourth} material={m.brass} position={[...LAYOUT.fourth, -0.138]} />
+        <mesh ref={escapeRef} geometry={g.escape} material={m.steelWheel} position={[...LAYOUT.escape, -0.122]} />
+        <Jewel {...parts} at={[...LAYOUT.escape, -0.108]} r={0.03} />
+        <group ref={forkRef} position={[-0.3, 0.53, -0.128]}>
+          <mesh geometry={g.fork} material={m.polished} />
         </group>
 
-        {/* 3D Caliber Bridge 1 (Train Wheel Bridge - Top Half) */}
-        <mesh position={[-0.15, 0.28, 0.014]}>
-          <ringGeometry args={[0.22, 0.88, 32, 1, 0, Math.PI * 1.15]} />
-          <meshStandardMaterial
-            map={genevaStripeMap}
-            metalness={0.97}
-            roughness={0.18}
-            color="#f1f5f9"
-          />
-        </mesh>
-
-        {/* 3D Caliber Bridge 2 (Barrel & Winding Bridge - Right Half) */}
-        <mesh position={[0.35, -0.15, 0.014]}>
-          <ringGeometry args={[0.18, 0.65, 32, 1, Math.PI * 0.8, Math.PI * 0.9]} />
-          <meshStandardMaterial
-            map={genevaStripeMap}
-            metalness={0.97}
-            roughness={0.18}
-            color="#e2e8f0"
-          />
-        </mesh>
-
-        {/* 3D Caliber Bridge Chamfered Polished Edges */}
-        <mesh position={[-0.15, 0.28, 0.018]}>
-          <ringGeometry args={[0.86, 0.89, 32, 1, 0, Math.PI * 1.15]} />
-          <meshStandardMaterial color="#ffffff" metalness={0.99} roughness={0.05} />
-        </mesh>
-
-        {/* --- GOLDEN GEAR TRAIN WHEELS --- */}
-        {/* Center Wheel (Gold with machined teeth) */}
-        <group ref={centerWheelRef} position={[0.22, 0.15, 0.016]}>
-          <mesh rotation={[0, 0, 0.4]}>
-            <ringGeometry args={[0.12, 0.34, 28]} />
-            <meshStandardMaterial color="#fbbf24" metalness={0.97} roughness={0.15} />
-          </mesh>
-          {centerTeeth.map((tooth, i) => (
-            <mesh key={`center-t-${i}`} position={[tooth.x, tooth.y, 0]} rotation={[0, 0, tooth.rotZ]}>
-              <boxGeometry args={[0.03, 0.018, 0.006]} />
-              <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
-            </mesh>
-          ))}
-          {/* Wheel Spokes */}
-          {[0, 72, 144, 216, 288].map((deg) => (
-            <mesh key={`center-spoke-${deg}`} rotation={[0, 0, (deg * Math.PI) / 180]}>
-              <boxGeometry args={[0.024, 0.32, 0.005]} />
-              <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
-            </mesh>
-          ))}
-        </group>
-
-        {/* Third Wheel (Gold with machined teeth) */}
-        <group ref={thirdWheelRef} position={[-0.26, -0.12, 0.016]}>
-          <mesh>
-            <ringGeometry args={[0.08, 0.28, 24]} />
-            <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
-          </mesh>
-          {thirdTeeth.map((tooth, i) => (
-            <mesh key={`third-t-${i}`} position={[tooth.x, tooth.y, 0]} rotation={[0, 0, tooth.rotZ]}>
-              <boxGeometry args={[0.028, 0.016, 0.006]} />
-              <meshStandardMaterial color="#fbbf24" metalness={0.97} roughness={0.15} />
-            </mesh>
-          ))}
-          {[0, 90, 180, 270].map((deg) => (
-            <mesh key={`third-spoke-${deg}`} rotation={[0, 0, (deg * Math.PI) / 180]}>
-              <boxGeometry args={[0.02, 0.26, 0.005]} />
-              <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
-            </mesh>
-          ))}
-        </group>
-
-        {/* Fourth / Second Wheel (Gold with machined teeth & spokes) */}
-        <group ref={fourthWheelRef} position={[0, -0.42, 0.016]}>
-          <mesh>
-            <ringGeometry args={[0.06, 0.22, 20]} />
-            <meshStandardMaterial color="#fbbf24" metalness={0.97} roughness={0.15} />
-          </mesh>
-          {fourthTeeth.map((tooth, i) => (
-            <mesh key={`fourth-t-${i}`} position={[tooth.x, tooth.y, 0]} rotation={[0, 0, tooth.rotZ]}>
-              <boxGeometry args={[0.025, 0.014, 0.006]} />
-              <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
-            </mesh>
-          ))}
-          {[0, 120, 240].map((deg) => (
-            <mesh key={`fourth-spoke-${deg}`} rotation={[0, 0, (deg * Math.PI) / 180]}>
-              <boxGeometry args={[0.018, 0.2, 0.005]} />
-              <meshStandardMaterial color="#f59e0b" metalness={0.97} roughness={0.15} />
-            </mesh>
-          ))}
-        </group>
-
-        {/* Escape Wheel (Fast rotating pinion with club teeth) */}
-        <group ref={escapeWheelRef} position={[-0.42, -0.16, 0.018]}>
-          <mesh>
-            <ringGeometry args={[0.04, 0.16, 16]} />
-            <meshStandardMaterial color="#eab308" metalness={0.98} roughness={0.12} />
-          </mesh>
-          {escapeTeeth.map((tooth, i) => (
-            <mesh key={`escape-t-${i}`} position={[tooth.x, tooth.y, 0]} rotation={[0, 0, tooth.rotZ + 0.35]}>
-              <boxGeometry args={[0.024, 0.01, 0.005]} />
-              <meshStandardMaterial color="#fde047" metalness={0.98} roughness={0.1} />
-            </mesh>
-          ))}
-        </group>
-
-        {/* --- BALANCE WHEEL & ESCAPEMENT ASSEMBLY AT 7 O'CLOCK --- */}
-        <group position={[-0.46, -0.38, 0.02]}>
-          {/* Balance Bridge (Balance Cock) in Geneva-striped Rhodium */}
-          <mesh position={[0.1, 0.1, 0.008]}>
-            <ringGeometry args={[0.08, 0.36, 24, 1, Math.PI * 0.2, Math.PI * 0.8]} />
-            <meshStandardMaterial
-              map={genevaStripeMap}
-              color="#e2e8f0"
-              metalness={0.96}
-              roughness={0.18}
-            />
-          </mesh>
-
-          {/* Swan Neck Fine Regulator Spring (Polished Steel) */}
-          <mesh position={[0.06, 0.08, 0.015]}>
-            <ringGeometry args={[0.12, 0.16, 16, 1, 0, Math.PI * 0.9]} />
-            <meshStandardMaterial color="#f8fafc" metalness={0.99} roughness={0.06} />
-          </mesh>
-          <mesh position={[-0.04, 0.14, 0.016]}>
-            <boxGeometry args={[0.02, 0.08, 0.008]} />
-            <meshStandardMaterial color="#0284c7" metalness={0.9} roughness={0.2} />
-          </mesh>
-
-          {/* Glucydur Oscillating Balance Wheel Rim & Hairspring */}
-          <group ref={balanceWheelRef}>
-            {/* Gold Balance Wheel Rim */}
-            <mesh>
-              <ringGeometry args={[0.26, 0.34, 32]} />
-              <meshStandardMaterial color="#fbbf24" metalness={0.98} roughness={0.12} />
-            </mesh>
-
-            {/* 8 Peripheral Micro-Adjustment Gold Timing Screws on Rim */}
-            {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
-              const rad = (deg * Math.PI) / 180;
-              const sx = Math.cos(rad) * 0.34;
-              const sy = Math.sin(rad) * 0.34;
-              return (
-                <mesh key={`bal-screw-${deg}`} position={[sx, sy, 0.003]}>
-                  <sphereGeometry args={[0.016, 8, 8]} />
-                  <meshStandardMaterial color="#f59e0b" metalness={0.99} roughness={0.1} />
-                </mesh>
-              );
-            })}
-
-            {/* 4 Cross Arms */}
-            <mesh position={[0, 0, 0.002]}>
-              <boxGeometry args={[0.62, 0.035, 0.006]} />
-              <meshStandardMaterial color="#fbbf24" metalness={0.98} roughness={0.12} />
-            </mesh>
-            <mesh position={[0, 0, 0.002]} rotation={[0, 0, Math.PI / 2]}>
-              <boxGeometry args={[0.62, 0.035, 0.006]} />
-              <meshStandardMaterial color="#fbbf24" metalness={0.98} roughness={0.12} />
-            </mesh>
-
-            {/* Blued Steel Hairspring Spiral Coil */}
-            <mesh position={[0, 0, 0.006]}>
-              <ringGeometry args={[0.06, 0.22, 24]} />
-              <meshStandardMaterial color="#0284c7" metalness={0.92} roughness={0.25} />
-            </mesh>
-          </group>
-
-          {/* Incabloc Shock Protection Setting with Ruby Core */}
-          <group position={[0, 0, 0.024]}>
-            {/* Gold Chaton */}
-            <mesh>
-              <ringGeometry args={[0.04, 0.08, 16]} />
-              <meshStandardMaterial color="#fbbf24" metalness={0.98} roughness={0.15} />
-            </mesh>
-            {/* Ruby Jewel */}
-            <mesh position={[0, 0, 0.004]}>
-              <sphereGeometry args={[0.042, 16, 16]} />
-              <meshStandardMaterial color="#e11d48" metalness={0.25} roughness={0.08} />
-            </mesh>
-            {/* Lyre-shaped Spring (Incabloc) */}
-            <mesh position={[0, 0, 0.009]}>
-              <ringGeometry args={[0.065, 0.078, 16, 1, 0, Math.PI * 1.4]} />
-              <meshStandardMaterial color="#f8fafc" metalness={0.99} roughness={0.08} />
-            </mesh>
-          </group>
-        </group>
-
-        {/* --- 8 SYNTHETIC RUBY JEWEL BEARINGS IN GOLD CHATONS --- */}
-        {jewels.map((j, idx) => (
-          <group key={`jewel-${idx}`} position={[j.x, j.y, 0.022]}>
-            {/* Polished 18K Gold Chaton Setting */}
-            <mesh>
-              <ringGeometry args={[j.size, j.size * 1.7, 16]} />
-              <meshStandardMaterial color="#fbbf24" metalness={0.97} roughness={0.15} />
-            </mesh>
-            {/* Pigeon-Blood Synthetic Corundum Ruby */}
-            <mesh position={[0, 0, 0.005]}>
-              <sphereGeometry args={[j.size * 0.9, 16, 16]} />
-              <meshStandardMaterial
-                color="#f43f5e"
-                metalness={0.25}
-                roughness={0.08}
-                transparent
-                opacity={0.92}
-              />
-            </mesh>
-            {/* Thermal Blued Steel Micro-Screws Securing Chaton */}
-            <mesh position={[j.size * 1.5, 0, 0.006]}>
-              <circleGeometry args={[0.016, 8]} />
-              <meshStandardMaterial color="#0284c7" metalness={0.92} roughness={0.2} />
-            </mesh>
-            <mesh position={[-j.size * 1.5, 0, 0.006]}>
-              <circleGeometry args={[0.016, 8]} />
-              <meshStandardMaterial color="#0284c7" metalness={0.92} roughness={0.2} />
-            </mesh>
-          </group>
+        {/* Bridges with Geneva stripes and polished chamfers */}
+        {g.bridges.map((geometry, i) => (
+          <mesh key={i} geometry={geometry} material={[m.bridge, m.polished]} position={[0, 0, -0.12]} />
         ))}
 
-        {/* --- SKELETONIZED OSCILLATING WINDING ROTOR (2-TONE TUNGSTEN & 24K GOLD) --- */}
-        <group ref={rotorRef} position={[0, 0, 0.038]}>
-          {/* Heavy 24K Gold Outer Semi-Circular Inertia Rim Centered on Hub */}
-          <mesh position={[0, 0, 0]}>
-            <ringGeometry args={[0.78, 1.09, 64, 1, 0, Math.PI]} />
-            <meshStandardMaterial
-              map={rotorMap}
-              metalness={0.98}
-              roughness={0.14}
-            />
-          </mesh>
+        {/* Winding wheels on top of the barrel bridge (top face at z = -0.08) */}
+        <group ref={ratchetRef} position={[...LAYOUT.ratchet, -0.074]}>
+          <mesh geometry={g.ratchet} material={[m.steelWheel, m.polished]} />
+          <Screw {...parts} at={[0, 0, 0.018]} r={0.1} turn={0.5} blued />
+        </group>
+        <group ref={crownRef} position={[...LAYOUT.crown, -0.074]}>
+          <mesh geometry={g.crown} material={[m.steelWheel, m.polished]} />
+          <Screw {...parts} at={[0, 0, 0.018]} r={0.06} turn={1.2} blued />
+        </group>
+        <group ref={reductionRef} position={[...LAYOUT.reduction, -0.074]}>
+          <mesh geometry={g.reduction} material={[m.brass, m.goldPolished]} />
+          <Jewel {...parts} at={[0, 0, 0.019]} r={0.045} />
+        </group>
 
-          {/* Polished Gold Bevel Rim */}
-          <mesh position={[0, 0, 0.004]}>
-            <ringGeometry args={[1.07, 1.1, 64, 1, 0, Math.PI]} />
-            <meshStandardMaterial color="#fef08a" metalness={0.99} roughness={0.06} />
-          </mesh>
+        {/* Bridge screws and train jewels */}
+        <Screw {...parts} at={[1.14, 0.6, -0.079]} r={0.065} turn={0.4} />
+        <Screw {...parts} at={[1.12, -0.52, -0.079]} r={0.07} turn={2.2} />
+        <Screw {...parts} at={[0.33, -1.18, -0.079]} r={0.065} turn={1.1} />
+        <Screw {...parts} at={[-0.12, -1.2, -0.079]} r={0.065} turn={0.2} />
+        <Screw {...parts} at={[-1.15, -0.36, -0.079]} r={0.07} turn={1.9} />
+        <Jewel {...parts} at={[...LAYOUT.fourth, -0.079]} r={0.036} />
+        <Jewel {...parts} at={[...LAYOUT.third, -0.079]} r={0.045} />
+        <Jewel {...parts} at={[0.42, -0.42, -0.079]} r={0.045} />
 
-          {/* 3 Skeletonized Rotor Spokes Connecting Hub to Outer Rim */}
-          {[30, 90, 150].map((deg) => {
-            const rad = (deg * Math.PI) / 180;
-            const rMid = 0.54;
-            return (
-              <mesh
-                key={`rotor-spoke-${deg}`}
-                position={[Math.cos(rad) * rMid, Math.sin(rad) * rMid, 0.003]}
-                rotation={[0, 0, rad - Math.PI / 2]}
-              >
-                <boxGeometry args={[0.075, 0.56, 0.01]} />
-                <meshStandardMaterial
-                  map={genevaStripeMap}
-                  color="#e2e8f0"
-                  metalness={0.97}
-                  roughness={0.16}
+        {/* Balance wheel, breathing hairspring and cock */}
+        <group position={[...LAYOUT.balance, -0.122]}>
+          <group ref={balanceRef}>
+            <mesh geometry={g.balance} material={[m.goldPolished, m.goldPolished]} />
+            {[25, 65, 115, 155, 205, 245, 295, 335].map((deg) => {
+              const a = (deg * Math.PI) / 180;
+              return (
+                <mesh
+                  key={deg}
+                  geometry={g.timingScrew}
+                  material={m.goldPolished}
+                  position={[Math.cos(a) * 0.41, Math.sin(a) * 0.41, 0.013]}
+                  rotation={[0, 0, a - Math.PI / 2]}
                 />
-              </mesh>
-            );
-          })}
+              );
+            })}
+          </group>
+          <mesh geometry={g.hairspring} material={m.hairspring} position={[0, 0, 0.036]} />
+        </group>
+        <mesh geometry={g.cock} material={[m.bridge, m.polished]} position={[0, 0, -0.07]} />
+        <Screw {...parts} at={[-1.17, 0.27, -0.038]} r={0.075} turn={0.9} />
 
-          {/* Inner Skeletonized Rhodium Cutout Bridge */}
-          <mesh position={[0, 0, 0.005]}>
-            <ringGeometry args={[0.26, 0.42, 32, 1, 0, Math.PI]} />
-            <meshStandardMaterial
-              map={genevaStripeMap}
-              color="#cbd5e1"
-              metalness={0.96}
-              roughness={0.18}
-            />
+        {/* Regulator and shock-protected balance jewel */}
+        <group position={[...LAYOUT.balance, -0.037]}>
+          <mesh>
+            <torusGeometry args={[0.108, 0.014, 8, 48]} />
+            <primitive object={m.polished} attach="material" />
           </mesh>
-
-          {/* Central Ball Bearing Hub Ring (properly oriented flat to Z) */}
-          <mesh position={[0, 0, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.26, 0.26, 0.02, 32]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.98} roughness={0.1} />
-          </mesh>
-
-          {/* 7 Ceramic Ball Bearings in Hub */}
-          {[0, 51.4, 102.8, 154.2, 205.6, 257, 308.4].map((deg) => {
-            const rad = (deg * Math.PI) / 180;
-            const bx = Math.cos(rad) * 0.18;
-            const by = Math.sin(rad) * 0.18;
+          {[-8, 48].map((deg) => {
+            const a = (deg * Math.PI) / 180;
             return (
-              <mesh key={`ball-${deg}`} position={[bx, by, 0.026]}>
-                <sphereGeometry args={[0.022, 12, 12]} />
-                <meshStandardMaterial color="#f8fafc" metalness={0.99} roughness={0.05} />
-              </mesh>
+              <group key={deg} rotation={[0, 0, a]}>
+                <mesh position={[0.18, 0, 0]} material={m.polished}>
+                  <boxGeometry args={[0.13, 0.034, 0.012]} />
+                </mesh>
+                <mesh position={[0.245, 0, 0.006]} rotation={[Math.PI / 2, 0, 0]} material={m.goldPolished}>
+                  <cylinderGeometry args={[0.025, 0.025, 0.018, 20]} />
+                </mesh>
+              </group>
             );
           })}
-
-          {/* Central Rotor Ruby Jewel Cap */}
-          <mesh position={[0, 0, 0.03]}>
-            <sphereGeometry args={[0.054, 16, 16]} />
-            <meshStandardMaterial color="#e11d48" metalness={0.3} roughness={0.08} />
+          <mesh geometry={g.disc} material={m.frosted} scale={0.095} position={[0, 0, 0.002]} />
+          <mesh geometry={g.dome} material={m.ruby} scale={[0.046, 0.046, 0.016]} position={[0, 0, 0.003]} />
+          <mesh position={[0, 0, 0.008]} rotation={[0, 0, 0.6]} material={m.goldPolished}>
+            <torusGeometry args={[0.062, 0.006, 6, 32, Math.PI * 1.6]} />
           </mesh>
         </group>
+
+        {/* 3. WINDING ROTOR */}
+        <group ref={rotorRef}>
+          <mesh material={m.rotorShadow} position={[0, 0, -0.026]} renderOrder={1}>
+            <planeGeometry args={[3, 3]} />
+          </mesh>
+          <mesh geometry={g.rotorBody} material={[m.rotor, m.polished]} position={[0, 0, -0.012]} />
+          <mesh geometry={g.rotorRim} material={[m.goldRim, m.goldPolished]} position={[0, 0, -0.012]} />
+          {[205, 270, 335].map((deg) => {
+            const a = (deg * Math.PI) / 180;
+            return (
+              <mesh
+                key={deg}
+                geometry={g.dome}
+                material={m.polished}
+                scale={[0.03, 0.03, 0.006]}
+                position={[Math.cos(a) * 1.18, Math.sin(a) * 1.18, 0.028]}
+              />
+            );
+          })}
+          {/* Outer bearing race turns with the rotor */}
+          <mesh position={[0, 0, 0.004]} material={m.polished}>
+            <torusGeometry args={[0.222, 0.018, 10, 64]} />
+          </mesh>
+        </group>
+
+        {/* Ball bearing: fixed inner race, rolling balls, slotted centre screw */}
+        <mesh geometry={g.disc} material={m.slot} scale={0.225} position={[0, 0, -0.02]} />
+        <group ref={ballsRef} position={[0, 0, -0.004]}>
+          {Array.from({ length: 9 }, (_, i) => {
+            const a = (i / 9) * Math.PI * 2;
+            return (
+              <mesh key={i} geometry={g.ball} material={m.polished} position={[Math.cos(a) * 0.178, Math.sin(a) * 0.178, 0]} />
+            );
+          })}
+        </group>
+        <mesh position={[0, 0, 0.002]} rotation={[Math.PI / 2, 0, 0]} material={m.frosted}>
+          <cylinderGeometry args={[0.142, 0.15, 0.03, 48]} />
+        </mesh>
+        <Screw {...parts} at={[0, 0, 0.012]} r={0.085} turn={0.75} />
       </group>
 
-      {/* ========================================================
-          3. EXHIBITION SAPPHIRE CRYSTAL LENS (AR COATING)
-          ======================================================== */}
-      <mesh position={[0, 0, 0.024]}>
-        <circleGeometry args={[1.22, 64]} />
-        <meshStandardMaterial
-          color="#38bdf8"
-          roughness={0.04}
-          metalness={0.96}
-          transparent
-          opacity={0.16}
-        />
-      </mesh>
+      {/* 4. SAPPHIRE CRYSTAL */}
+      <mesh geometry={g.crystal} material={m.crystal} renderOrder={2} />
     </group>
   );
 };
